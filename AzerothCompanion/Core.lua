@@ -1,0 +1,308 @@
+-- 아제로스 비서(AZEROTH AI COMPANION) 코어
+--   상수팩의 주축(퀘스트·제작·성장·상황 비서)과 옵션 애드온이 같이 쓰는 기반입니다.
+--   전역은 AzerothCompanion 하나만 만듭니다. 다른 애드온은 rawget(_G, "AzerothCompanion")로 찾고,
+--   version을 확인한 뒤 씁니다. 코어가 없어도 각 애드온은 혼자 동작해야 합니다.
+-- 공개 함수 (AzerothCompanion.*)
+--   version                          = 1 (함수나 결과 모양이 바뀌면 올림. 칸을 더하는 것만으로는 올리지 않음)
+--   Provide(이름, 서비스표) / Get(이름) / Services()
+--   Subscribe(이벤트, fn) / Unsubscribe(이벤트, fn) / Publish(이벤트, ...)   콜백은 pcall로 부름
+--   RegisterModule(id, { title, kind = "pillar"|"option", onEnable, onDisable })
+--   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
+-- 알리는 이벤트: DB_READY, LOGIN, SERVICE_PROVIDED(이름), MODULE_CHANGED(id, 켬),
+--   ROUTE_CHANGED(상태), CHARACTER_CHANGED(칸 이름), ITEM_TAGS_CHANGED(아이템 번호)
+local ADDON, ns = ...
+
+local AC = {}
+AzerothCompanion = AC
+ns.AC = AC
+AC.version = 1
+AC.SCHEMA = 1            -- 저장 자료 모양 번호. 달라도 DB를 지우지 않습니다.
+
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+AC.addonVersion = (GetMeta and GetMeta(ADDON, "Version")) or "?"
+
+-- 도우미 ----------------------------------------------------------------------
+
+local function Copy(t)
+  if type(t) ~= "table" then return t end
+  local o = {}
+  for k, v in pairs(t) do o[Copy(k)] = Copy(v) end
+  return o
+end
+ns.Copy = Copy
+
+local function IsSecret(v)
+  local f = rawget(_G, "issecretvalue")
+  if type(f) ~= "function" then return false end
+  local ok, r = pcall(f, v)
+  return ok and r == true
+end
+ns.IsSecret = IsSecret
+
+local function Print(msg)
+  local cf = DEFAULT_CHAT_FRAME
+  if cf and cf.AddMessage then cf:AddMessage("|cff1e90ff아제로스 비서|r: " .. tostring(msg)) end
+end
+ns.Print = Print
+
+-- 오류가 나도 게임을 막지 않게 감쌉니다. 마지막 오류는 /비서 에 보입니다.
+ns.errors = 0
+local function Safe(where, fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then
+    ns.errors = ns.errors + 1
+    ns.lastError = tostring(where) .. ": " .. tostring(err)
+  end
+  return ok, err
+end
+ns.Safe = Safe
+
+-- 서비스 등록소 ---------------------------------------------------------------
+
+local services = {}
+
+function AC.Provide(name, svc)
+  if type(name) ~= "string" or name == "" or type(svc) ~= "table" then return false end
+  services[name] = svc
+  AC.Publish("SERVICE_PROVIDED", name)
+  return true
+end
+
+function AC.Get(name)
+  return services[name]
+end
+
+function AC.Services()
+  local out = {}
+  for k in pairs(services) do out[#out + 1] = k end
+  table.sort(out)
+  return out
+end
+
+-- 이벤트 알림 -----------------------------------------------------------------
+
+local subs = {}   -- [이벤트] = { fn, ... }
+
+function AC.Subscribe(event, fn)
+  if type(event) ~= "string" or type(fn) ~= "function" then return false end
+  local list = subs[event] or {}
+  subs[event] = list
+  for _, f in ipairs(list) do if f == fn then return true end end
+  list[#list + 1] = fn
+  return true
+end
+
+function AC.Unsubscribe(event, fn)
+  local list = subs[event]
+  if not list then return false end
+  for i, f in ipairs(list) do
+    if f == fn then table.remove(list, i) return true end
+  end
+  return false
+end
+
+-- 받는 쪽 하나가 오류를 내도 다른 받는 쪽은 그대로 부릅니다.
+function AC.Publish(event, ...)
+  local list = subs[event]
+  if not list then return 0 end
+  local snap = {}
+  for i, f in ipairs(list) do snap[i] = f end
+  local n = 0
+  for _, f in ipairs(snap) do
+    if Safe("알림 " .. tostring(event), f, ...) then n = n + 1 end
+  end
+  return n
+end
+
+-- 저장 자료 -------------------------------------------------------------------
+
+local DEFAULTS = { modules = {}, chars = {}, tags = {} }
+
+-- 없으면 기본값을 채웁니다. 이미 있는 값은 지우지 않습니다.
+-- 표여야 할 칸에 다른 값이 있으면 그 값을 "<칸>_old"로 옮겨 두고 새 표를 만듭니다.
+local function InitDB()
+  local db = rawget(_G, "AzerothCompanionDB")
+  if type(db) ~= "table" then db = {} end
+  AzerothCompanionDB = db
+  for k, v in pairs(DEFAULTS) do
+    if db[k] == nil then
+      db[k] = Copy(v)
+    elseif type(db[k]) ~= type(v) then
+      if db[k .. "_old"] == nil then db[k .. "_old"] = db[k] end
+      db[k] = Copy(v)
+    end
+  end
+  if type(db.schema) ~= "number" then
+    db.schema = AC.SCHEMA
+  elseif db.schema < AC.SCHEMA then
+    -- 예전 모양에서 올라옴: 지금은 바꿀 것이 없음. 나중에 바꿀 일이 생기면 여기서 "옮기기"만 합니다.
+    db.schemaFrom = db.schema
+    db.schema = AC.SCHEMA
+  end
+  -- 더 새 번호(낮은 버전으로 되돌림)는 그대로 둡니다.
+  ns.db = db
+  return db
+end
+ns.InitDB = InitDB
+
+-- 모듈 ------------------------------------------------------------------------
+
+local modules, moduleOrder = {}, {}
+local loggedIn = false
+
+local function Run(m, on)
+  if m.running == on then return end
+  local fn = on and m.onEnable or m.onDisable
+  m.running = on
+  if type(fn) == "function" then Safe("모듈 " .. m.id, fn, m.id) end
+end
+
+function AC.IsEnabled(id)
+  local db = ns.db
+  if db and type(db.modules) == "table" and db.modules[id] == false then return false end
+  return true
+end
+
+function AC.RegisterModule(id, def)
+  if type(id) ~= "string" or id == "" then return false end
+  def = type(def) == "table" and def or {}
+  local m = modules[id]
+  if not m then
+    m = { id = id }
+    modules[id] = m
+    moduleOrder[#moduleOrder + 1] = id
+  end
+  m.title = type(def.title) == "string" and def.title or id
+  m.kind = def.kind == "pillar" and "pillar" or "option"
+  m.onEnable = def.onEnable
+  m.onDisable = def.onDisable
+  if loggedIn and AC.IsEnabled(id) then Run(m, true) end
+  return true
+end
+
+function AC.SetEnabled(id, on)
+  local m = modules[id]
+  if not m or not ns.db then return false end
+  on = on and true or false
+  ns.db.modules[id] = on
+  if loggedIn then Run(m, on) end
+  AC.Publish("MODULE_CHANGED", id, on)
+  return true
+end
+
+function AC.Modules()
+  local out = {}
+  for _, id in ipairs(moduleOrder) do
+    local m = modules[id]
+    out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id) }
+  end
+  return out
+end
+
+-- 상태 출력 (/비서) -----------------------------------------------------------
+-- 다른 파일이 ns.status에 { order = 숫자, fn = 줄 목록을 돌려주는 함수 }를 넣습니다.
+
+ns.status = {}
+
+local KIND_KO = { pillar = "주축", option = "옵션" }
+
+local function StatusLines()
+  local lines = {}
+  lines[#lines + 1] = string.format("%s (자료 번호 %s)", AC.addonVersion, tostring(ns.db and ns.db.schema or "-"))
+  local sv = AC.Services()
+  lines[#lines + 1] = "서비스: " .. (#sv > 0 and table.concat(sv, ", ") or "없음")
+  local ms = AC.Modules()
+  if #ms == 0 then
+    lines[#lines + 1] = "모듈: 아직 붙은 모듈이 없습니다."
+  else
+    lines[#lines + 1] = "모듈:"
+    for _, m in ipairs(ms) do
+      lines[#lines + 1] = string.format("  [%s] %s (%s, %s)", m.enabled and "켬" or "끔", m.title, m.id, KIND_KO[m.kind] or m.kind)
+    end
+  end
+  table.sort(ns.status, function(a, b) return (a.order or 0) < (b.order or 0) end)
+  for _, s in ipairs(ns.status) do
+    local ok, got = pcall(s.fn)
+    if ok and type(got) == "table" then
+      for _, l in ipairs(got) do lines[#lines + 1] = tostring(l) end
+    end
+  end
+  if ns.errors > 0 then
+    lines[#lines + 1] = string.format("감싼 오류 %d번 (마지막: %s)", ns.errors, tostring(ns.lastError))
+  end
+  return lines
+end
+ns.StatusLines = StatusLines
+
+local function Slash(msg)
+  msg = tostring(msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local cmd, rest = msg:match("^(%S*)%s*(.-)$")
+  if cmd == "도움" or cmd == "help" then
+    Print("/비서 : 상태 보기")
+    Print("/비서 모듈 <id> 켬/끔 : 모듈 켜고 끄기")
+    Print("/비서 안내종료 : 비서가 건 길 안내 끄기")
+    return
+  end
+  if cmd == "모듈" or cmd == "module" then
+    local id, onoff = rest:match("^(%S+)%s+(%S+)$")
+    local on
+    if onoff == "켬" or onoff == "on" then on = true elseif onoff == "끔" or onoff == "off" then on = false end
+    if not id or on == nil then
+      Print("쓰는 법: /비서 모듈 <id> 켬/끔")
+    elseif AC.SetEnabled(id, on) then
+      Print(string.format("%s 모듈을 %s니다.", id, on and "켰습" or "껐습"))
+    else
+      Print("그런 모듈이 없습니다: " .. id)
+    end
+    return
+  end
+  if cmd == "안내종료" or cmd == "stop" then
+    local cur = AC.Route and AC.Route.Current()
+    if cur then
+      AC.Route.Stop(cur.owner)
+      Print("길 안내를 껐습니다.")
+    else
+      Print("비서가 건 길 안내가 없습니다.")
+    end
+    return
+  end
+  for i, l in ipairs(StatusLines()) do
+    if i == 1 then Print(l) else
+      local cf = DEFAULT_CHAT_FRAME
+      if cf and cf.AddMessage then cf:AddMessage("  " .. l) end
+    end
+  end
+end
+ns.Slash = Slash
+
+SLASH_AZEROTHCOMPANION1 = "/비서"
+SLASH_AZEROTHCOMPANION2 = "/aac"
+SlashCmdList["AZEROTHCOMPANION"] = Slash
+
+-- 시작 ------------------------------------------------------------------------
+-- 같은 폴더 파일이 DB 준비·접속 뒤에 할 일을 넣는 곳 (외부 애드온은 DB_READY / LOGIN 알림을 씁니다)
+
+ns.onInit, ns.onLogin = {}, {}
+
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("ADDON_LOADED")
+boot:RegisterEvent("PLAYER_LOGIN")
+local function OnBoot(self, event, arg1)
+  if event == "ADDON_LOADED" then
+    if arg1 ~= ADDON then return end
+    self:UnregisterEvent("ADDON_LOADED")
+    InitDB()
+    for _, fn in ipairs(ns.onInit) do Safe("초기화", fn) end
+    AC.Publish("DB_READY")
+  elseif event == "PLAYER_LOGIN" then
+    if not ns.db then InitDB() end
+    loggedIn = true
+    for _, id in ipairs(moduleOrder) do
+      if AC.IsEnabled(id) then Run(modules[id], true) end
+    end
+    for _, fn in ipairs(ns.onLogin) do Safe("접속", fn) end
+    AC.Publish("LOGIN")
+  end
+end
+-- 코어 오류가 게임이나 다른 애드온을 막지 않게 이벤트 처리기 전체를 감쌉니다.
+boot:SetScript("OnEvent", function(self, event, arg1) Safe("시작 " .. tostring(event), OnBoot, self, event, arg1) end)
