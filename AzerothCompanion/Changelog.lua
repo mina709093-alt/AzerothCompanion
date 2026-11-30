@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.1.1",
+    "/비서 상태에 다른 비서 모듈이 한 줄씩 붙일 수 있게 했습니다. 예: 제작 비서가 \"제작: 가죽세공 252/300 · 목표 300 · 부족 재료 3종\"을 보여 줍니다.",
+  },
   { ver = "0.1.0",
     "아제로스 비서(AZEROTH AI COMPANION)의 첫 기반 애드온입니다. 상수팩 애드온이 나중에 같이 쓸 공통 기능을 모았습니다.",
     "길 안내: 여러 애드온의 안내가 서로 덮어쓰지 않게 한 곳에서 관리합니다. Shortest Path Forever가 있으면 그 길찾기를, 없으면 지도 핀을 씁니다.",

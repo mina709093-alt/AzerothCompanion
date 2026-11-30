@@ -8,6 +8,8 @@
 --   Subscribe(이벤트, fn) / Unsubscribe(이벤트, fn) / Publish(이벤트, ...)   콜백은 pcall로 부름
 --   RegisterModule(id, { title, kind = "pillar"|"option", onEnable, onDisable })
 --   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
+--   AddStatus(id, fn, order)         /비서 상태에 줄 붙이기(0.1.1). fn()은 글 한 줄 또는 글 목록, nil이면 줄 없음.
+--                                    같은 id로 다시 부르면 바꾸고, fn = nil이면 뺌. 한 id에 최대 6줄, 오류는 감쌈
 -- 알리는 이벤트: DB_READY, LOGIN, SERVICE_PROVIDED(이름), MODULE_CHANGED(id, 켬),
 --   ROUTE_CHANGED(상태), CHARACTER_CHANGED(칸 이름), ITEM_TAGS_CHANGED(아이템 번호)
 local ADDON, ns = ...
@@ -206,6 +208,32 @@ ns.status = {}
 
 local KIND_KO = { pillar = "주축", option = "옵션" }
 
+-- (0.1.1) 다른 애드온·모듈이 /비서 상태에 줄을 붙입니다. 코어 파일들의 줄(order 20~40) 뒤에 오도록 기본 order는 100
+AC.STATUS_MAX = 6
+local statusSeq = 0
+function AC.AddStatus(id, fn, order)
+  if type(id) ~= "string" or id == "" then return false end
+  if fn ~= nil and type(fn) ~= "function" then return false end
+  for i = #ns.status, 1, -1 do
+    if ns.status[i].ext == id then table.remove(ns.status, i) end
+  end
+  if fn == nil then return true end
+  ns.status[#ns.status + 1] = { ext = id, order = tonumber(order) or 100, fn = function()
+    local ok, got = pcall(fn)
+    if not ok then
+      ns.errors = ns.errors + 1
+      ns.lastError = "상태 줄 " .. id .. ": " .. tostring(got)
+      return nil
+    end
+    if type(got) == "string" then got = { got } end
+    if type(got) ~= "table" then return nil end
+    local out = {}
+    for i = 1, math.min(#got, AC.STATUS_MAX) do out[i] = tostring(got[i]) end
+    return out
+  end }
+  return true
+end
+
 local function StatusLines()
   local lines = {}
   lines[#lines + 1] = string.format("%s (자료 번호 %s)", AC.addonVersion, tostring(ns.db and ns.db.schema or "-"))
@@ -220,7 +248,14 @@ local function StatusLines()
       lines[#lines + 1] = string.format("  [%s] %s (%s, %s)", m.enabled and "켬" or "끔", m.title, m.id, KIND_KO[m.kind] or m.kind)
     end
   end
-  table.sort(ns.status, function(a, b) return (a.order or 0) < (b.order or 0) end)
+  -- 같은 order면 넣은 순서 그대로 (table.sort는 안정 정렬이 아니라서 번호를 붙여 비교)
+  for _, s in ipairs(ns.status) do
+    if not s.seq then statusSeq = statusSeq + 1; s.seq = statusSeq end
+  end
+  table.sort(ns.status, function(a, b)
+    if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
+    return a.seq < b.seq
+  end)
   for _, s in ipairs(ns.status) do
     local ok, got = pcall(s.fn)
     if ok and type(got) == "table" then
