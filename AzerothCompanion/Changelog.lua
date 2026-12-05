@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.1.2",
+    "길 안내 표시줄에서 긴 목적지 이름이 두 줄로 넘어가 아래 거리 글자와 겹치던 것을 고쳤습니다. 이름은 한 줄로 줄여 보여 주고, 길찾기·지도 핀 표시는 아래 줄 앞으로 옮겼습니다.",
+  },
   { ver = "0.1.1",
     "/비서 상태에 다른 비서 모듈이 한 줄씩 붙일 수 있게 했습니다. 예: 제작 비서가 \"제작: 가죽세공 252/300 · 목표 300 · 부족 재료 3종\"을 보여 줍니다.",
   },
