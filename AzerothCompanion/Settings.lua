@@ -87,7 +87,13 @@ local function Refresh()
     local r = rows[i] or MakeRow(i)
     rows[i] = r
     r.id = m.id
-    SetOnOff(r.tog, m.enabled)
+    if m.toggle == false then -- (0.1.4) 끌 수 없는 모듈: 단추는 "항상", 누를 수 없음
+      r.tog:SetText("항상")
+      if r.tog.Disable then r.tog:Disable() end
+    else
+      if r.tog.Enable then r.tog:Enable() end
+      SetOnOff(r.tog, m.enabled)
+    end
     r.name:SetText(m.title)
     r.info:SetText(string.format("%s · %s%s", KIND_KO[m.kind] or m.kind, m.version and ("v" .. m.version) or "버전 모름",
       m.enabled and "" or " · 꺼짐"))

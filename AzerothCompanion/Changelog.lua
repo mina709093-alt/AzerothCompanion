@@ -2,6 +2,10 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.1.4",
+    "퀘스트 길잡이(KQuestGuide)가 비서에 주축으로 붙습니다. /비서 화면에 지금 안내 단계가 한 줄 나옵니다.",
+    "끌 수 없는 모듈은 설정 창에 [항상]으로 보입니다(퀘스트 길잡이는 아직 끄기를 지원하지 않습니다).",
+  },
   { ver = "0.1.3",
     "/비서 설정 : 비서에 붙은 모듈(제작 비서, 재료 획득처 등)을 한 창에서 보고 켜고 끌 수 있습니다. 버전과 주축·옵션도 함께 보여 줍니다.",
     "모듈을 끄면 그 모듈의 기능이 쉽니다(재료 획득처는 툴팁·F12 창·장소 검색·길 안내까지). 비서를 지우면 기존 상수팩 애드온은 예전처럼 혼자 동작합니다.",

@@ -8,6 +8,7 @@
 --   Subscribe(이벤트, fn) / Unsubscribe(이벤트, fn) / Publish(이벤트, ...)   콜백은 pcall로 부름
 --   RegisterModule(id, { title, kind = "pillar"|"option", onEnable, onDisable })
 --                                    (0.1.3) 선택 칸: addon(폴더 이름), version(글), openSettings(설정 창 여는 함수)
+--                                    (0.1.4) 선택 칸: toggle = false면 끌 수 없는 모듈(항상 켬, SetEnabled는 false, "locked")
 --   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
 --                                    (0.1.3) Modules() 줄에 version·addon·hasSettings 칸 추가, OpenModuleSettings(id)
 --   AddStatus(id, fn, order)         /비서 상태에 줄 붙이기(0.1.1). fn()은 글 한 줄 또는 글 목록, nil이면 줄 없음.
@@ -163,6 +164,8 @@ end
 
 function AC.IsEnabled(id)
   local db = ns.db
+  local m = modules[id]
+  if m and m.locked then return true end -- (0.1.4) 끌 수 없는 모듈
   if db and type(db.modules) == "table" and db.modules[id] == false then return false end
   return true
 end
@@ -183,6 +186,7 @@ function AC.RegisterModule(id, def)
   m.addon = type(def.addon) == "string" and def.addon or nil          -- (0.1.3)
   m.version = type(def.version) == "string" and not IsSecret(def.version) and def.version or nil
   m.openSettings = type(def.openSettings) == "function" and def.openSettings or nil
+  m.locked = def.toggle == false or nil                               -- (0.1.4)
   if loggedIn and AC.IsEnabled(id) then Run(m, true) end
   return true
 end
@@ -190,6 +194,7 @@ end
 function AC.SetEnabled(id, on)
   local m = modules[id]
   if not m or not ns.db then return false end
+  if m.locked then return false, "locked" end -- (0.1.4)
   on = on and true or false
   ns.db.modules[id] = on
   if loggedIn then Run(m, on) end
@@ -214,7 +219,8 @@ function AC.Modules()
   for _, id in ipairs(moduleOrder) do
     local m = modules[id]
     out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id),
-      version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil }
+      version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil,
+      toggle = not m.locked }
   end
   return out
 end
@@ -270,7 +276,7 @@ local function StatusLines()
   else
     lines[#lines + 1] = "모듈:"
     for _, m in ipairs(ms) do
-      lines[#lines + 1] = string.format("  [%s] %s (%s, %s)", m.enabled and "켬" or "끔", m.title, m.id, KIND_KO[m.kind] or m.kind)
+      lines[#lines + 1] = string.format("  [%s] %s (%s, %s)", m.toggle == false and "항상" or (m.enabled and "켬" or "끔"), m.title, m.id, KIND_KO[m.kind] or m.kind)
     end
   end
   -- 같은 order면 넣은 순서 그대로 (table.sort는 안정 정렬이 아니라서 번호를 붙여 비교)
@@ -314,10 +320,15 @@ local function Slash(msg)
     if onoff == "켬" or onoff == "on" then on = true elseif onoff == "끔" or onoff == "off" then on = false end
     if not id or on == nil then
       Print("쓰는 법: /비서 모듈 <id> 켬/끔")
-    elseif AC.SetEnabled(id, on) then
-      Print(string.format("%s 모듈을 %s니다.", id, on and "켰습" or "껐습"))
     else
-      Print("그런 모듈이 없습니다: " .. id)
+      local done, why = AC.SetEnabled(id, on)
+      if done then
+        Print(string.format("%s 모듈을 %s니다.", id, on and "켰습" or "껐습"))
+      elseif why == "locked" then
+        Print(id .. " 모듈은 끌 수 없습니다(항상 켬).")
+      else
+        Print("그런 모듈이 없습니다: " .. id)
+      end
     end
     return
   end
