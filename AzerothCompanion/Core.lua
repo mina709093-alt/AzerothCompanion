@@ -7,7 +7,9 @@
 --   Provide(이름, 서비스표) / Get(이름) / Services()
 --   Subscribe(이벤트, fn) / Unsubscribe(이벤트, fn) / Publish(이벤트, ...)   콜백은 pcall로 부름
 --   RegisterModule(id, { title, kind = "pillar"|"option", onEnable, onDisable })
+--                                    (0.1.3) 선택 칸: addon(폴더 이름), version(글), openSettings(설정 창 여는 함수)
 --   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
+--                                    (0.1.3) Modules() 줄에 version·addon·hasSettings 칸 추가, OpenModuleSettings(id)
 --   AddStatus(id, fn, order)         /비서 상태에 줄 붙이기(0.1.1). fn()은 글 한 줄 또는 글 목록, nil이면 줄 없음.
 --                                    같은 id로 다시 부르면 바꾸고, fn = nil이면 뺌. 한 id에 최대 6줄, 오류는 감쌈
 -- 알리는 이벤트: DB_READY, LOGIN, SERVICE_PROVIDED(이름), MODULE_CHANGED(id, 켬),
@@ -178,6 +180,9 @@ function AC.RegisterModule(id, def)
   m.kind = def.kind == "pillar" and "pillar" or "option"
   m.onEnable = def.onEnable
   m.onDisable = def.onDisable
+  m.addon = type(def.addon) == "string" and def.addon or nil          -- (0.1.3)
+  m.version = type(def.version) == "string" and not IsSecret(def.version) and def.version or nil
+  m.openSettings = type(def.openSettings) == "function" and def.openSettings or nil
   if loggedIn and AC.IsEnabled(id) then Run(m, true) end
   return true
 end
@@ -192,13 +197,33 @@ function AC.SetEnabled(id, on)
   return true
 end
 
+-- (0.1.3) 모듈 버전: 등록 때 준 글 → 그 애드온 폴더의 TOC(addon 또는 id, 없으면 "AzerothCompanion_"..id)
+local function Meta(name, key)
+  if not (GetMeta and type(name) == "string") then return nil end
+  local ok, v = pcall(GetMeta, name, key)
+  if ok and type(v) == "string" and v ~= "" and not IsSecret(v) then return v end
+  return nil
+end
+
+local function ModuleVersion(m)
+  return m.version or Meta(m.addon or m.id, "Version") or (not m.addon and Meta("AzerothCompanion_" .. m.id, "Version")) or nil
+end
+
 function AC.Modules()
   local out = {}
   for _, id in ipairs(moduleOrder) do
     local m = modules[id]
-    out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id) }
+    out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id),
+      version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil }
   end
   return out
+end
+
+-- (0.1.3) 모듈이 등록 때 준 설정 창 열기 함수를 부릅니다(오류는 감쌈). 없으면 false
+function AC.OpenModuleSettings(id)
+  local m = modules[id]
+  if not (m and m.openSettings) then return false end
+  return Safe("모듈 설정 " .. tostring(id), m.openSettings, id) and true or false
 end
 
 -- 상태 출력 (/비서) -----------------------------------------------------------
@@ -274,8 +299,13 @@ local function Slash(msg)
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
   if cmd == "도움" or cmd == "help" then
     Print("/비서 : 상태 보기")
+    Print("/비서 설정 : 모듈 켬·끔 창 열기")
     Print("/비서 모듈 <id> 켬/끔 : 모듈 켜고 끄기")
     Print("/비서 안내종료 : 비서가 건 길 안내 끄기")
+    return
+  end
+  if cmd == "설정" or cmd == "config" then -- (0.1.3) 통합 설정 창 (Settings.lua)
+    if ns.OpenSettings then Safe("설정 창", ns.OpenSettings) end
     return
   end
   if cmd == "모듈" or cmd == "module" then
