@@ -9,12 +9,19 @@
 --   RegisterModule(id, { title, kind = "pillar"|"option", onEnable, onDisable })
 --                                    (0.1.3) 선택 칸: addon(폴더 이름), version(글), openSettings(설정 창 여는 함수)
 --                                    (0.1.4) 선택 칸: toggle = false면 끌 수 없는 모듈(항상 켬, SetEnabled는 false, "locked")
+--                                    (0.2.0) 선택 칸: open(그 모듈 창 여는 함수), slash(안내용 명령 글),
+--                                            openInCombat = false면 전투 중에는 열지 않음(보안 버튼이 든 창)
 --   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
 --                                    (0.1.3) Modules() 줄에 version·addon·hasSettings 칸 추가, OpenModuleSettings(id)
 --   AddStatus(id, fn, order)         /비서 상태에 줄 붙이기(0.1.1). fn()은 글 한 줄 또는 글 목록, nil이면 줄 없음.
 --                                    같은 id로 다시 부르면 바꾸고, fn = nil이면 뺌. 한 id에 최대 6줄, 오류는 감쌈
+--   (0.2.0) OpenModule(id) → true 또는 false, 이유("none"|"off"|"combat"|"error")
+--           ModuleStatus(id) → 그 id가 AddStatus로 붙인 줄 목록
+--           OldMinimapHidden() / SetOldMinimapHidden(숨김)  옛 상수팩 미니맵 단추를 숨길지(기본 숨김)
+--           OpenHub(id)  비서 창 열기(id를 주면 그 모듈 카드)
 -- 알리는 이벤트: DB_READY, LOGIN, SERVICE_PROVIDED(이름), MODULE_CHANGED(id, 켬),
 --   ROUTE_CHANGED(상태), CHARACTER_CHANGED(칸 이름), ITEM_TAGS_CHANGED(아이템 번호)
+--   (0.2.0) OLD_MINIMAP_CHANGED(숨김)
 local ADDON, ns = ...
 
 local AC = {}
@@ -121,7 +128,7 @@ end
 
 -- 저장 자료 -------------------------------------------------------------------
 
-local DEFAULTS = { modules = {}, chars = {}, tags = {} }
+local DEFAULTS = { modules = {}, chars = {}, tags = {}, hub = {} } -- (0.2.0) hub: 비서 창·미니맵 설정
 
 -- 없으면 기본값을 채웁니다. 이미 있는 값은 지우지 않습니다.
 -- 표여야 할 칸에 다른 값이 있으면 그 값을 "<칸>_old"로 옮겨 두고 새 표를 만듭니다.
@@ -187,6 +194,9 @@ function AC.RegisterModule(id, def)
   m.version = type(def.version) == "string" and not IsSecret(def.version) and def.version or nil
   m.openSettings = type(def.openSettings) == "function" and def.openSettings or nil
   m.locked = def.toggle == false or nil                               -- (0.1.4)
+  m.open = type(def.open) == "function" and def.open or nil          -- (0.2.0)
+  m.slash = type(def.slash) == "string" and def.slash or nil
+  m.noCombat = def.openInCombat == false or nil
   if loggedIn and AC.IsEnabled(id) then Run(m, true) end
   return true
 end
@@ -220,7 +230,7 @@ function AC.Modules()
     local m = modules[id]
     out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id),
       version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil,
-      toggle = not m.locked }
+      toggle = not m.locked, hasOpen = m.open ~= nil, slash = m.slash }
   end
   return out
 end
@@ -232,7 +242,31 @@ function AC.OpenModuleSettings(id)
   return Safe("모듈 설정 " .. tostring(id), m.openSettings, id) and true or false
 end
 
--- 상태 출력 (/비서) -----------------------------------------------------------
+-- (0.2.0) 모듈 창 열기(비서 창 [열기] 단추). 꺼진 모듈은 열지 않고, 보안 버튼이 든 창은 전투 중에 열지 않습니다.
+function AC.OpenModule(id)
+  local m = modules[id]
+  if not (m and m.open) then return false, "none" end
+  if not AC.IsEnabled(id) then return false, "off" end
+  if m.noCombat and InCombatLockdown and InCombatLockdown() then return false, "combat" end
+  if Safe("모듈 열기 " .. tostring(id), m.open, id) then return true end
+  return false, "error"
+end
+
+-- (0.2.0) 옛 상수팩 미니맵 단추(길잡이·전리품·매크로·버프) 숨김. 값이 없으면 숨김(2026-12-11 사용자 결정)
+--   코어는 남의 단추를 직접 숨기지 않습니다. 각 애드온이 이 값을 읽고 자기 단추를 숨깁니다.
+function AC.OldMinimapHidden()
+  local hub = ns.db and ns.db.hub
+  return not (type(hub) == "table" and hub.oldMinimap == false)
+end
+
+function AC.SetOldMinimapHidden(hide)
+  if not (ns.db and type(ns.db.hub) == "table") then return false end
+  ns.db.hub.oldMinimap = hide and true or false
+  AC.Publish("OLD_MINIMAP_CHANGED", hide and true or false)
+  return true
+end
+
+-- 상태 출력 (/비서 상태) -----------------------------------------------------------
 -- 다른 파일이 ns.status에 { order = 숫자, fn = 줄 목록을 돌려주는 함수 }를 넣습니다.
 
 ns.status = {}
@@ -263,6 +297,20 @@ function AC.AddStatus(id, fn, order)
     return out
   end }
   return true
+end
+
+-- (0.2.0) 한 모듈이 붙인 상태 줄만 (비서 창 카드)
+function AC.ModuleStatus(id)
+  local out = {}
+  for _, s in ipairs(ns.status) do
+    if s.ext == id then
+      local ok, got = pcall(s.fn)
+      if ok and type(got) == "table" then
+        for _, l in ipairs(got) do out[#out + 1] = tostring(l) end
+      end
+    end
+  end
+  return out
 end
 
 local function StatusLines()
@@ -304,8 +352,11 @@ local function Slash(msg)
   msg = tostring(msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
   if cmd == "도움" or cmd == "help" then
-    Print("/비서 : 상태 보기")
+    Print("/비서 : 비서 창 열기(모든 기능을 한 창에서)")
+    Print("/비서 상태 : 채팅창에 상태 보기")
     Print("/비서 설정 : 모듈 켬·끔 창 열기")
+    Print("/비서 미니맵 : 비서 미니맵 단추 보이기·숨기기")
+    Print("/비서 옛단추 : 길잡이·전리품·매크로·버프 미니맵 단추 보이기·숨기기")
     Print("/비서 모듈 <id> 켬/끔 : 모듈 켜고 끄기")
     Print("/비서 안내종료 : 비서가 건 길 안내 끄기")
     return
@@ -330,6 +381,20 @@ local function Slash(msg)
         Print("그런 모듈이 없습니다: " .. id)
       end
     end
+    return
+  end
+  if cmd == "" or cmd == "창" or cmd == "hub" then -- (0.2.0) 비서 창 (Hub.lua). 채팅 상태는 /비서 상태
+    if ns.OpenHub then Safe("비서 창", ns.OpenHub) end
+    return
+  end
+  if cmd == "미니맵" or cmd == "minimap" then
+    if ns.ToggleMinimap then Safe("미니맵 단추", ns.ToggleMinimap) end
+    return
+  end
+  if cmd == "옛단추" or cmd == "oldminimap" then
+    local hide = not AC.OldMinimapHidden()
+    AC.SetOldMinimapHidden(hide)
+    Print(hide and "길잡이·전리품·매크로·버프 미니맵 단추를 숨겼습니다." or "길잡이·전리품·매크로·버프 미니맵 단추를 다시 보입니다(각 애드온 설정대로).")
     return
   end
   if cmd == "안내종료" or cmd == "stop" then

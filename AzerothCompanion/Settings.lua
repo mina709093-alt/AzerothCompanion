@@ -168,7 +168,7 @@ local function Build()
   st:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 8)
   st:SetText("채팅창에 상태 보기")
   if S then S.FlatButton(st) end
-  st:SetScript("OnClick", function() if ns.Slash then Safe("상태 보기", ns.Slash, "") end end)
+  st:SetScript("OnClick", function() if ns.Slash then Safe("상태 보기", ns.Slash, "상태") end end)
 
   local p = ns.db and ns.db.settingsPos
   f:ClearAllPoints()
