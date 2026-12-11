@@ -11,11 +11,13 @@
 --                                    (0.1.4) 선택 칸: toggle = false면 끌 수 없는 모듈(항상 켬, SetEnabled는 false, "locked")
 --                                    (0.2.0) 선택 칸: open(그 모듈 창 여는 함수), slash(안내용 명령 글),
 --                                            openInCombat = false면 전투 중에는 열지 않음(보안 버튼이 든 창)
+--                                    (0.2.1) 선택 칸: action = { label = 함수(→ 단추 글), run = 함수 } 비서 창 카드의 모듈 단추 하나
 --   IsEnabled(id) / SetEnabled(id, 켬) / Modules()                       켬·끔은 DB에 저장, 기본은 켬
 --                                    (0.1.3) Modules() 줄에 version·addon·hasSettings 칸 추가, OpenModuleSettings(id)
 --   AddStatus(id, fn, order)         /비서 상태에 줄 붙이기(0.1.1). fn()은 글 한 줄 또는 글 목록, nil이면 줄 없음.
 --                                    같은 id로 다시 부르면 바꾸고, fn = nil이면 뺌. 한 id에 최대 6줄, 오류는 감쌈
 --   (0.2.0) OpenModule(id) → true 또는 false, 이유("none"|"off"|"combat"|"error")
+--   (0.2.1) ModuleActionLabel(id) → 글 또는 nil, RunModuleAction(id) → true 또는 false, 이유("none"|"off"|"error")
 --           ModuleStatus(id) → 그 id가 AddStatus로 붙인 줄 목록
 --           OldMinimapHidden() / SetOldMinimapHidden(숨김)  옛 상수팩 미니맵 단추를 숨길지(기본 숨김)
 --           OpenHub(id)  비서 창 열기(id를 주면 그 모듈 카드)
@@ -197,6 +199,7 @@ function AC.RegisterModule(id, def)
   m.open = type(def.open) == "function" and def.open or nil          -- (0.2.0)
   m.slash = type(def.slash) == "string" and def.slash or nil
   m.noCombat = def.openInCombat == false or nil
+  m.action = type(def.action) == "table" and type(def.action.run) == "function" and def.action or nil -- (0.2.1)
   if loggedIn and AC.IsEnabled(id) then Run(m, true) end
   return true
 end
@@ -230,7 +233,7 @@ function AC.Modules()
     local m = modules[id]
     out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id),
       version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil,
-      toggle = not m.locked, hasOpen = m.open ~= nil, slash = m.slash }
+      toggle = not m.locked, hasOpen = m.open ~= nil, slash = m.slash, hasAction = m.action ~= nil }
   end
   return out
 end
@@ -249,6 +252,24 @@ function AC.OpenModule(id)
   if not AC.IsEnabled(id) then return false, "off" end
   if m.noCombat and InCombatLockdown and InCombatLockdown() then return false, "combat" end
   if Safe("모듈 열기 " .. tostring(id), m.open, id) then return true end
+  return false, "error"
+end
+
+-- (0.2.1) 모듈이 준 단추(예: 길잡이 [안내 정지]). 글은 그때그때 모듈에 묻고, 오류·비밀값이면 nil
+function AC.ModuleActionLabel(id)
+  local m = modules[id]
+  if not (m and m.action) then return nil end
+  if type(m.action.label) ~= "function" then return type(m.action.label) == "string" and m.action.label or nil end
+  local ok, s = pcall(m.action.label, id)
+  if ok and type(s) == "string" and s ~= "" and not IsSecret(s) then return s end
+  return nil
+end
+
+function AC.RunModuleAction(id)
+  local m = modules[id]
+  if not (m and m.action) then return false, "none" end
+  if not AC.IsEnabled(id) then return false, "off" end
+  if Safe("모듈 단추 " .. tostring(id), m.action.run, id) then return true end
   return false, "error"
 end
 

@@ -1,6 +1,7 @@
 -- (0.2.0) 비서 창(허브): /비서 한 창에서 모든 상수팩 기능을 봅니다. 비서 미니맵 단추도 여기서 만듭니다.
 --   왼쪽 = 메뉴(맨 위 "한눈에", 그다음 비서에 붙은 모듈 순서), 오른쪽 = 고른 모듈의 카드
 --   카드: 이름·주축/옵션·버전·켬끔, 그 모듈의 /비서 상태 줄, [열기](모듈이 준 open)·[설정]·[켬/끔] 단추, 명령 안내
+--   (0.2.1) 모듈이 준 단추 하나(action, 예: 길잡이 [안내 정지]/[안내 시작]). 보이는 단추만 차례로 놓음
 --   각 애드온의 창·저장·명령은 그대로입니다. 허브는 그 창을 열어 주기만 합니다(2026-12-11 사용자 결정: 화면 먼저 하나로).
 --   로드 때는 아무것도 만들지 않습니다. 창은 처음 열 때, 미니맵 단추는 접속(PLAYER_LOGIN) 때 만듭니다.
 --   저장: AzerothCompanionDB.hub = { pos, last, minimapAngle, minimapHide, oldMinimap }
@@ -96,6 +97,7 @@ local function ShowOverview()
   win.open:Hide()
   win.set:Hide()
   win.tog:Hide()
+  win.act:Hide()
   win.mods:Show()
   win.old:Show()
   win.old:SetText(AC.OldMinimapHidden() and "옛 미니맵 단추: 숨김" or "옛 미니맵 단추: 보임")
@@ -115,6 +117,18 @@ local function ShowModule(m)
   win.set:SetShown(m.hasSettings and true or false)
   win.tog:SetShown(m.toggle ~= false)
   win.tog:SetText(m.enabled and "끄기" or "켜기")
+  -- (0.2.1) 모듈 단추: 글이 있을 때만. 보이는 단추만 왼쪽부터 차례로 놓습니다(빈칸 없이)
+  local label = m.hasAction and AC.ModuleActionLabel(m.id) or nil
+  win.act:SetShown(label ~= nil)
+  if label then win.act:SetText(label) end
+  local prev
+  for _, b in ipairs({ win.open, win.set, win.tog, win.act }) do
+    if b:IsShown() then
+      b:ClearAllPoints()
+      if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("TOPLEFT", win.sub, "BOTTOMLEFT", 0, -8) end
+      prev = b
+    end
+  end
   local hint = {}
   local slash = m.slash or SLASH_HINT[m.id]
   if slash then hint[#hint + 1] = "명령: " .. slash end
@@ -242,6 +256,15 @@ local function Build()
   f.tog:SetPoint("LEFT", f.set, "RIGHT", 6, 0)
   f.tog:SetScript("OnClick", function()
     Safe("비서 창 켬·끔", function() AC.SetEnabled(selected, not AC.IsEnabled(selected)) end)
+  end)
+  f.act = MakeButton(f, "", 84) -- (0.2.1) 모듈이 준 단추
+  f.act:SetPoint("LEFT", f.tog, "RIGHT", 6, 0)
+  f.act:SetScript("OnClick", function()
+    Safe("비서 창 모듈 단추", function()
+      local ok, why = AC.RunModuleAction(selected)
+      if not ok and WHY_KO[why] then Print(WHY_KO[why]) end
+      if ns.RefreshHub then ns.RefreshHub() end
+    end)
   end)
   f.mods = MakeButton(f, "모듈 켬·끔 창", 110)
   f.mods:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -8)
