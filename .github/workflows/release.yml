@@ -19,8 +19,8 @@ jobs:
       - name: 애드온 폴더와 버전 읽기
         id: meta
         run: |
-          TOC=$(ls */*.toc | head -n1)
-          ADDON=$(dirname "$TOC")
+          ADDON=AzerothCompanion
+          TOC="$ADDON/$ADDON.toc"
           VERSION=$(grep -m1 '^## Version:' "$TOC" | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
           echo "addon=$ADDON" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -45,5 +45,8 @@ jobs:
         run: |
           A="${{ steps.meta.outputs.addon }}"
           V="${{ steps.meta.outputs.version }}"
-          zip -r -X "$A-$V.zip" "$A"
+          # 폴더 이름과 같은 .toc 가 있는 폴더를 모두 넣음 (비서 + 제작·상황·성장 모듈)
+          DIRS=$(for D in */; do D="${D%/}"; if [ -f "$D/$D.toc" ]; then echo "$D"; fi; done)
+          echo "들어갈 폴더: " $DIRS
+          zip -r -X "$A-$V.zip" $DIRS
           gh release create "v$V" "$A-$V.zip" --title "$A $V" --notes "$A $V"
