@@ -21,6 +21,8 @@
 --           ModuleStatus(id) → 그 id가 AddStatus로 붙인 줄 목록
 --           OldMinimapHidden() / SetOldMinimapHidden(숨김)  옛 상수팩 미니맵 단추를 숨길지(기본 숨김)
 --           OpenHub(id)  비서 창 열기(id를 주면 그 모듈 카드)
+--   (0.4.0) RegisterModule 선택 칸: category = "home"|"adventure"|"item"|"craft"|"growth"|"settings" (통합 메인 창 메뉴)
+--           통합 메인 창 함수(RegisterPage·OpenMain·MarkPageDirty …)는 MainWindow.lua 머리말에 있습니다.
 -- 알리는 이벤트: DB_READY, LOGIN, SERVICE_PROVIDED(이름), MODULE_CHANGED(id, 켬),
 --   ROUTE_CHANGED(상태), CHARACTER_CHANGED(칸 이름), ITEM_TAGS_CHANGED(아이템 번호)
 --   (0.2.0) OLD_MINIMAP_CHANGED(숨김)
@@ -130,7 +132,7 @@ end
 
 -- 저장 자료 -------------------------------------------------------------------
 
-local DEFAULTS = { modules = {}, chars = {}, tags = {}, hub = {} } -- (0.2.0) hub: 비서 창·미니맵 설정
+local DEFAULTS = { modules = {}, chars = {}, tags = {}, hub = {}, main = {} } -- (0.2.0) hub: 비서 창·미니맵 설정, (0.4.0) main: 통합 메인 창
 
 -- 없으면 기본값을 채웁니다. 이미 있는 값은 지우지 않습니다.
 -- 표여야 할 칸에 다른 값이 있으면 그 값을 "<칸>_old"로 옮겨 두고 새 표를 만듭니다.
@@ -200,6 +202,7 @@ function AC.RegisterModule(id, def)
   m.slash = type(def.slash) == "string" and def.slash or nil
   m.noCombat = def.openInCombat == false or nil
   m.action = type(def.action) == "table" and type(def.action.run) == "function" and def.action or nil -- (0.2.1)
+  m.category = type(def.category) == "string" and def.category or nil -- (0.4.0)
   if loggedIn and AC.IsEnabled(id) then Run(m, true) end
   return true
 end
@@ -233,7 +236,8 @@ function AC.Modules()
     local m = modules[id]
     out[#out + 1] = { id = id, title = m.title, kind = m.kind, enabled = AC.IsEnabled(id),
       version = ModuleVersion(m), addon = m.addon, hasSettings = m.openSettings ~= nil,
-      toggle = not m.locked, hasOpen = m.open ~= nil, slash = m.slash, hasAction = m.action ~= nil }
+      toggle = not m.locked, hasOpen = m.open ~= nil, slash = m.slash, hasAction = m.action ~= nil,
+      category = m.category }
   end
   return out
 end
@@ -374,6 +378,7 @@ local function Slash(msg)
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
   if cmd == "도움" or cmd == "help" then
     Print("/비서 : 비서 창 열기(모든 기능을 한 창에서)")
+    Print("/비서 옛창 : 예전 비서 창(모듈 카드) 열기")
     Print("/비서 상태 : 채팅창에 상태 보기")
     Print("/비서 설정 : 모듈 켬·끔 창 열기")
     Print("/비서 미니맵 : 비서 미니맵 단추 보이기·숨기기")
@@ -404,7 +409,12 @@ local function Slash(msg)
     end
     return
   end
-  if cmd == "" or cmd == "창" or cmd == "hub" then -- (0.2.0) 비서 창 (Hub.lua). 채팅 상태는 /비서 상태
+  if cmd == "" or cmd == "창" or cmd == "hub" then -- (0.2.0) 비서 창. 채팅 상태는 /비서 상태
+    -- (0.4.0) 통합 메인 창(MainWindow.lua). 설정의 "예전 비서 창으로 열기"가 켜져 있으면 예전 창(Hub.lua)
+    if ns.OpenDefault then Safe("비서 창", ns.OpenDefault) elseif ns.OpenHub then Safe("비서 창", ns.OpenHub) end
+    return
+  end
+  if cmd == "옛창" or cmd == "oldhub" then -- (0.4.0) 예전 비서 창은 그대로 둡니다
     if ns.OpenHub then Safe("비서 창", ns.OpenHub) end
     return
   end

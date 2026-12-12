@@ -1,0 +1,851 @@
+-- (0.5.0) 공통 페이지 틀 (Page Kit) — 메인 창의 모든 페이지는 이 부품으로만 조립합니다 (research/main_ui/14_PAGE_KIT.md)
+--   사용자(2026-12-11): 기준 화면은 홈-요약 · 모험-파티 · 설정-모듈. 글을 흩뿌리지 말고 카드로 정돈.
+--   디자인을 바꿀 때는 이 파일만 고칩니다. 페이지 파일은 "무엇을 보여 줄지(자료)"만 갖습니다.
+-- 틀 3가지
+--   Kit.Dashboard(parent, opts)   숫자 칸 줄 + 가운데 내용 + (선택) 오른쪽 정보 레일        (홈 › 요약)
+--   Kit.ListDetail(parent, opts)  (선택) 도구줄 + (선택) 숫자 칸 줄 + 목록 카드 + 상세 카드  (모험 › 파티)
+--   Kit.Settings(parent, opts)    묶음 제목 + 설정 줄 카드(제목·설명 / 선택 단추)            (설정 › 모듈·화면)
+-- 부품
+--   Kit.Section(parent, title)    머리(제목 + 오른쪽 단추·알약 자리)가 있는 카드. c.body에 내용
+--   Kit.StatRow(parent, n)        숫자 칸 n개. row:Set(i, 라벨, 값, 설명, 값 색)
+--   Kit.List(parent, opts)        줄 풀 + 휠 넘기기 + 고른 줄 + 체크 + 빈 목록 안내. L:SetItems(items)
+--   Kit.Detail(parent)            제목·부제·핵심 값 표·설명 글·단추 줄. D:Show* 함수들
+--   Kit.Toolbar(parent)           알약 필터·검색칸·오른쪽 주 단추
+--   Kit.Rail(parent)              오른쪽 정보 레일(캡션 블록·진행 막대·바로 가기 단추)
+--   Kit.SettingRow(parent, def)   설정형 한 줄
+-- 모든 틀은 parent의 OnSizeChanged에 맞춰 스스로 다시 배치합니다(창 크기를 바꿔도 비율 유지).
+local _, ns = ...
+local AC = ns.AC
+local Safe = ns.Safe
+
+local K = {}
+ns.Kit = K
+
+K.GAP = 10          -- 카드 사이
+K.PAD = 12          -- 카드 안 여백
+K.HEAD = 36         -- 카드 머리 높이
+K.ROW = 34          -- 목록 줄 높이
+K.STAT_H = 84       -- 숫자 칸 높이
+K.TOOL_H = 30       -- 도구줄 높이
+K.SETTING_H = 58    -- 설정 줄 높이
+
+local function S() return ns.Skin end
+
+-- 폭·높이 (시험 환경처럼 앵커만 있고 크기가 0이면 메인 창 본문 크기로)
+local function W(f)
+  local w = f and f.GetWidth and tonumber(f:GetWidth()) or 0
+  if w <= 0 and ns.MainBodyWidth then w = tonumber(ns.MainBodyWidth()) or 0 end
+  return w > 0 and w or 696
+end
+local function H(f)
+  local h = f and f.GetHeight and tonumber(f:GetHeight()) or 0
+  if h <= 0 and ns.MainBodyHeight then h = tonumber(ns.MainBodyHeight()) or 0 end
+  return h > 0 and h or 452
+end
+K.W, K.H = W, H
+
+local function NoWrap(fs)
+  if fs and fs.SetWordWrap then pcall(fs.SetWordWrap, fs, false) end
+  return fs
+end
+
+-- parent 크기가 바뀌면 fn(parent)를 다시 부름 (여러 개 걸 수 있음)
+local function OnSize(f, fn)
+  if not (f and f.HookScript) then return end
+  f.kitSize = f.kitSize or {}
+  f.kitSize[#f.kitSize + 1] = fn
+  if not f.kitSizeHooked then
+    f.kitSizeHooked = true
+    f:HookScript("OnSizeChanged", function(self)
+      for _, g in ipairs(self.kitSize) do Safe("페이지 틀 배치", g, self) end
+    end)
+  end
+end
+K.OnSize = OnSize
+
+-- 카드 ----------------------------------------------------------------------------
+
+function K.Section(parent, title)
+  local s = S()
+  local T = s.T
+  local c = s.Card(parent)
+  c.head = NoWrap(s.Text(c, true, s.TYPE.section, T.text))
+  c.head:SetPoint("TOPLEFT", c, "TOPLEFT", K.PAD, -11)
+  c.headLine = c:CreateTexture(nil, "ARTWORK")
+  c.headLine:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -K.HEAD)
+  c.headLine:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, -K.HEAD)
+  c.headLine:SetHeight(1)
+  s.Solid(c.headLine, T.line, 1)
+  c.body = CreateFrame("Frame", nil, c)
+  c.headBtns = {}
+  function c.SetTitle(self, t)
+    local has = t ~= nil and t ~= false
+    self.head:SetText(has and t or "")
+    self.head:SetShown(has)
+    self.headLine:SetShown(has)
+    self.body:ClearAllPoints()
+    self.body:SetPoint("TOPLEFT", self, "TOPLEFT", K.PAD, has and -(K.HEAD + 8) or -K.PAD)
+    self.body:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -K.PAD, K.PAD)
+  end
+  -- 머리 오른쪽 작은 단추 (오른쪽부터 차례로)
+  function c.AddHeadButton(self, text, kind, w, fn)
+    local b = s.NewButton(self, text, kind or "secondary", w or 64, 22)
+    local prev = self.headBtns[#self.headBtns]
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", self, "TOPRIGHT", -8, -7) end
+    b:SetScript("OnClick", function(bb) if fn then Safe("카드 단추 " .. tostring(text), fn, bb) end end)
+    self.headBtns[#self.headBtns + 1] = b
+    return b
+  end
+  -- 머리 오른쪽 알약 (단추가 있으면 그 왼쪽)
+  function c.SetHeadPill(self, text, col)
+    if not self.headPill then
+      self.headPill = s.Pill(self)
+      local prev = self.headBtns[#self.headBtns]
+      if prev then self.headPill:SetPoint("RIGHT", prev, "LEFT", -8, 0)
+      else self.headPill:SetPoint("TOPRIGHT", self, "TOPRIGHT", -10, -9) end
+    end
+    self.headPill:SetShown(text ~= nil and text ~= "")
+    if text and text ~= "" then s.SetPill(self.headPill, text, col) end
+  end
+  c:SetTitle(title)
+  return c
+end
+
+-- 숫자 칸 줄 ------------------------------------------------------------------------
+
+local function StatCard(parent)
+  local s = S()
+  local T = s.T
+  local c = s.Card(parent, 120, K.STAT_H)
+  c.label = NoWrap(s.Text(c, false, s.TYPE.caption, T.text2))
+  c.label:SetPoint("TOPLEFT", c, "TOPLEFT", K.PAD, -10)
+  c.label:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+  c.value = NoWrap(s.Text(c, true, 20, T.text))
+  c.value:SetPoint("TOPLEFT", c.label, "BOTTOMLEFT", 0, -4)
+  c.value:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+  c.note = s.Text(c, false, s.TYPE.caption, T.muted)
+  c.note:SetPoint("TOPLEFT", c.value, "BOTTOMLEFT", 0, -3)
+  c.note:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+  pcall(c.note.SetWordWrap, c.note, true)
+  pcall(c.note.SetMaxLines, c.note, 2)
+  return c
+end
+K.StatCard = StatCard
+
+function K.StatRow(parent, n)
+  local row = CreateFrame("Frame", nil, parent)
+  row:SetHeight(K.STAT_H)
+  row.cards = {}
+  for i = 1, n do row.cards[i] = StatCard(row) end
+  function row.Layout(self)
+    local w = W(self)
+    local k = #self.cards
+    local cw = math.floor((w - K.GAP * (k - 1)) / k)
+    for i, c in ipairs(self.cards) do
+      c:SetSize(cw, K.STAT_H)
+      c:ClearAllPoints()
+      c:SetPoint("TOPLEFT", self, "TOPLEFT", (i - 1) * (cw + K.GAP), 0)
+    end
+    return cw
+  end
+  function row.Set(self, i, label, value, note, col)
+    local c = self.cards[i]
+    if not c then return end
+    local s = S()
+    c.label:SetText(label or "")
+    c.value:SetText(value ~= nil and tostring(value) or "-")
+    s.Ink(c.value, col or s.T.text)
+    c.note:SetText(note or "")
+  end
+  OnSize(row, function(self) self:Layout() end)
+  return row
+end
+
+-- 목록 ----------------------------------------------------------------------------
+-- item = { key, title, sub, right, dot = 색, pill = { 글, 색 }, check = true/false/nil, dim = true(흐리게), icon = 텍스처,
+--          head = true(구역 제목 줄: 카드 없이 작은 제목) }
+--   opts = { rowH, empty = "빈 목록 글", onSelect = function(item), onCheck = function(item, on), twoLine = true(부제를 둘째 줄) }
+
+local function ListRow(L)
+  local s = S()
+  local T = s.T
+  local r = CreateFrame("Button", nil, L)
+  r:SetHeight(L.rowH - 4)
+  r.bg = r:CreateTexture(nil, "BACKGROUND")
+  r.bg:SetAllPoints(r)
+  s.Solid(r.bg, T.bg3, 0.55)
+  r.edge = s.Edge(r, T.line, 1)
+  r.check = CreateFrame("Button", nil, r)
+  r.check:SetSize(14, 14)
+  r.check:SetPoint("LEFT", r, "LEFT", 10, 0)
+  r.check.bg = r.check:CreateTexture(nil, "ARTWORK")
+  r.check.bg:SetAllPoints(r.check)
+  s.Solid(r.check.bg, T.bg1, 1)
+  r.check.edge = s.Edge(r.check, T.lineStrong, 1)
+  r.check.fill = r.check:CreateTexture(nil, "OVERLAY")
+  r.check.fill:SetPoint("TOPLEFT", r.check, "TOPLEFT", 3, -3)
+  r.check.fill:SetPoint("BOTTOMRIGHT", r.check, "BOTTOMRIGHT", -3, 3)
+  s.Solid(r.check.fill, T.accent, 1)
+  r.check:SetScript("OnClick", function(self)
+    local row = self:GetParent()
+    if row.item and L.onCheck then Safe("목록 체크", L.onCheck, row.item, not row.item.check) end
+  end)
+  r.icon = r:CreateTexture(nil, "ARTWORK")
+  r.icon:SetSize(L.rowH - 12, L.rowH - 12)
+  r.dot = r:CreateTexture(nil, "ARTWORK")
+  r.dot:SetSize(7, 7)
+  r.title = NoWrap(s.Text(r, true, s.TYPE.bodyS, T.text))
+  r.sub = NoWrap(s.Text(r, false, s.TYPE.caption, T.text2))
+  r.right = NoWrap(s.Text(r, false, s.TYPE.caption, T.text2))
+  r.right:SetJustifyH("RIGHT")
+  r.pill = s.Pill(r)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self, button)
+    if not self.item then return end
+    if button == "RightButton" and L.onRight then Safe("목록 오른쪽 클릭", L.onRight, self.item) return end
+    if not self.item.head then L.sel = self.item.key end
+    L:Redraw()
+    if L.onSelect then Safe("목록 고르기", L.onSelect, self.item) end
+  end)
+  r:SetScript("OnEnter", function(self)
+    self.edge:Color(T.lineStrong)
+    if self.item and L.onEnter then Safe("목록 툴팁", L.onEnter, self, self.item) end
+  end)
+  r:SetScript("OnLeave", function(self)
+    self.edge:Color(T.line)
+    if L.onLeave then Safe("목록 툴팁 닫기", L.onLeave, self) end
+  end)
+  r:EnableMouseWheel(true)
+  r:SetScript("OnMouseWheel", function(_, d) L:Scroll(d) end)
+  return r
+end
+
+local function DrawRow(L, r, it)
+  local s = S()
+  local T = s.T
+  r.item = it
+  -- 구역 제목 줄(it.head): 카드 없이 작은 제목 글만 (예: "미리 받기 3"). 누르면 onSelect만 부름(고른 줄은 그대로)
+  r.bg:SetShown(not it.head)
+  for i = 1, 4 do r.edge[i]:SetShown(not it.head) end
+  local x = it.head and 2 or 10
+  r.check:SetShown(it.check ~= nil)
+  if it.check ~= nil then
+    r.check.fill:SetShown(it.check and true or false)
+    x = x + 22
+  end
+  r.icon:ClearAllPoints()
+  r.icon:SetShown(it.icon ~= nil)
+  if it.icon then
+    r.icon:SetPoint("LEFT", r, "LEFT", x, 0)
+    r.icon:SetTexture(it.icon)
+    x = x + L.rowH - 6
+  end
+  r.dot:ClearAllPoints()
+  r.dot:SetShown(it.dot ~= nil)
+  if it.dot then
+    r.dot:SetPoint("LEFT", r, "LEFT", x, 0)
+    s.Solid(r.dot, it.dot, 1)
+    x = x + 15
+  end
+  -- 오른쪽: 알약, 그 왼쪽 오른쪽 글
+  local rx = -10
+  r.pill:ClearAllPoints()
+  r.pill:SetShown(it.pill ~= nil)
+  if it.pill then
+    s.SetPill(r.pill, it.pill[1], it.pill[2])
+    r.pill:SetPoint("RIGHT", r, "RIGHT", rx, 0)
+    rx = rx - (tonumber(r.pill:GetWidth()) or 40) - 8
+  end
+  r.right:ClearAllPoints()
+  r.right:SetPoint("RIGHT", r, "RIGHT", rx, 0)
+  r.right:SetText(it.right or "")
+  r.right:SetWidth(it.right and (L.rightW or 120) or 1)
+  local rEdge = it.right and (rx - (L.rightW or 120) - 8) or rx
+  r.title:ClearAllPoints()
+  r.sub:ClearAllPoints()
+  r.title:SetText(it.title or "")
+  r.sub:SetText(it.sub or "")
+  r.sub:SetShown(it.sub ~= nil and it.sub ~= "")
+  if L.twoLine and it.sub and it.sub ~= "" then
+    r.title:SetPoint("TOPLEFT", r, "TOPLEFT", x, -6)
+    r.title:SetPoint("RIGHT", r, "RIGHT", rEdge, 0)
+    r.sub:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -2)
+    r.sub:SetPoint("RIGHT", r, "RIGHT", rEdge, 0)
+  else
+    r.title:SetPoint("LEFT", r, "LEFT", x, 0)
+    if it.sub and it.sub ~= "" then
+      r.title:SetWidth(L.titleW or 150)
+      r.sub:SetPoint("LEFT", r.title, "RIGHT", 8, 0)
+      r.sub:SetPoint("RIGHT", r, "RIGHT", rEdge, 0)
+    else
+      r.title:SetPoint("RIGHT", r, "RIGHT", rEdge, 0)
+    end
+  end
+  s.Ink(r.title, it.dim and T.muted or (it.color or (it.head and T.text2) or T.text))
+  s.SelectRow(r, not it.head and L.sel ~= nil and it.key == L.sel)
+end
+
+function K.List(parent, opts)
+  opts = opts or {}
+  local s = S()
+  local T = s.T
+  local L = CreateFrame("Frame", nil, parent)
+  L:SetAllPoints(parent)
+  L.rowH = opts.rowH or (opts.twoLine and 44 or K.ROW)
+  L.twoLine, L.titleW, L.rightW = opts.twoLine, opts.titleW, opts.rightW
+  L.onSelect, L.onCheck, L.onRight, L.onEnter, L.onLeave = opts.onSelect, opts.onCheck, opts.onRight, opts.onEnter, opts.onLeave
+  L.items, L.rows, L.off = {}, {}, 0
+  L.empty = s.Text(L, false, s.TYPE.bodyS, T.muted)
+  L.empty:SetPoint("TOPLEFT", L, "TOPLEFT", 2, -6)
+  L.empty:SetPoint("RIGHT", L, "RIGHT", -2, 0)
+  L.empty:SetText(opts.empty or "표시할 것이 없습니다.")
+  L.more = NoWrap(s.Text(L, false, s.TYPE.caption, T.muted))
+  L.more:SetPoint("BOTTOMRIGHT", L, "BOTTOMRIGHT", 0, 0)
+  L.more:SetJustifyH("RIGHT")
+  L:EnableMouseWheel(true)
+  L:SetScript("OnMouseWheel", function(self, d) self:Scroll(d) end)
+  function L.Fit(self)
+    local h = H(self) - 16 -- 아래 "넘기기" 글 자리
+    return math.max(1, math.floor((h + 4) / self.rowH))
+  end
+  function L.Scroll(self, d)
+    self.off = self.off - ((tonumber(d) or 0) > 0 and 1 or -1)
+    self:Redraw()
+  end
+  function L.SetItems(self, items, keepOff)
+    self.items = type(items) == "table" and items or {}
+    if not keepOff then self.off = 0 end
+    self:Redraw()
+  end
+  function L.Select(self, key) self.sel = key self:Redraw() end
+  function L.Selected(self)
+    for _, it in ipairs(self.items) do if it.key ~= nil and it.key == self.sel then return it end end
+  end
+  function L.SetEmpty(self, text) self.empty:SetText(text or "") end
+  function L.Redraw(self)
+    local fit = self:Fit()
+    local n = #self.items
+    local maxOff = math.max(0, n - fit)
+    if self.off > maxOff then self.off = maxOff end
+    if self.off < 0 then self.off = 0 end
+    local shown = 0
+    for i = 1, fit do
+      local it = self.items[i + self.off]
+      if it then
+        shown = shown + 1
+        local r = self.rows[i] or ListRow(self)
+        self.rows[i] = r
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -(i - 1) * self.rowH)
+        r:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+        DrawRow(self, r, it)
+        r:Show()
+      end
+    end
+    for i = shown + 1, #self.rows do self.rows[i].item = nil self.rows[i]:Hide() end
+    self.empty:SetShown(n == 0)
+    self.more:SetText(n > fit and string.format("%d~%d / %d · 휠로 넘기기", self.off + 1, self.off + shown, n) or "")
+    self.shown = shown
+    return shown
+  end
+  OnSize(L, function(self) self:Redraw() end)
+  return L
+end
+
+-- 상세 ----------------------------------------------------------------------------
+
+function K.Detail(parent)
+  local s = S()
+  local T = s.T
+  local D = CreateFrame("Frame", nil, parent)
+  D:SetAllPoints(parent)
+  D.title = s.Text(D, true, s.TYPE.titleM, T.text)
+  D.title:SetPoint("TOPLEFT", D, "TOPLEFT", 0, 0)
+  D.title:SetPoint("RIGHT", D, "RIGHT", 0, 0)
+  pcall(D.title.SetWordWrap, D.title, true)
+  pcall(D.title.SetMaxLines, D.title, 2)
+  D.sub = s.Text(D, false, s.TYPE.caption, T.text2)
+  D.sub:SetPoint("TOPLEFT", D.title, "BOTTOMLEFT", 0, -4)
+  D.sub:SetPoint("RIGHT", D, "RIGHT", 0, 0)
+  D.kv = {}
+  D.text = s.Text(D, false, s.TYPE.bodyS, T.text2)
+  D.text:SetJustifyV("TOP")
+  pcall(D.text.SetSpacing, D.text, 3)
+  D.btns = {}
+  D.empty = s.Text(D, false, s.TYPE.bodyS, T.muted)
+  D.empty:SetPoint("TOPLEFT", D, "TOPLEFT", 0, -2)
+  D.empty:SetPoint("RIGHT", D, "RIGHT", 0, 0)
+  local function KVRow(i)
+    local r = D.kv[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, D)
+    r:SetHeight(22)
+    r.label = NoWrap(s.Text(r, false, s.TYPE.caption, T.muted))
+    r.label:SetPoint("LEFT", r, "LEFT", 0, 0)
+    r.label:SetWidth(92)
+    r.value = NoWrap(s.Text(r, false, s.TYPE.bodyS, T.text))
+    r.value:SetPoint("LEFT", r.label, "RIGHT", 6, 0)
+    r.value:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+    r.line = r:CreateTexture(nil, "ARTWORK")
+    r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+    r.line:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+    r.line:SetHeight(1)
+    s.Solid(r.line, T.line, 1)
+    D.kv[i] = r
+    return r
+  end
+  -- d = { title, sub, kv = { { 라벨, 값, 색 }, ... }, text = "설명", buttons = { { 글, kind, fn, 폭 }, ... }, empty = "빈 글",
+  --       list = { 목록 줄(Kit.List item), ... }, listTitle = "작은 제목", onPick = function(item) 목록 줄을 눌렀을 때,
+--       onEnter = function(row, item) / onLeave = function(row) 목록 줄 툴팁, listKeepOff = true(다시 그려도 넘긴 자리 유지),
+--       input = { label, text, hint, onCommit = function(글) } (0.5.2 입력칸 한 줄, 설명 글과 목록 사이) }
+  --   list가 있으면 설명 글 아래부터 단추 줄 위까지 작은 목록(두 줄 줄)을 그립니다. 넘치면 휠
+  function D.ShowItem(self, d)
+    d = d or {}
+    local empty = d.title == nil
+    self.empty:SetShown(empty)
+    self.empty:SetText(d.empty or "왼쪽에서 줄을 고르면 여기에 자세한 내용이 나옵니다.")
+    self.title:SetShown(not empty)
+    self.sub:SetShown(not empty and d.sub ~= nil)
+    self.title:SetText(d.title or "")
+    self.sub:SetText(d.sub or "")
+    local prev = (d.sub and self.sub) or self.title
+    local n = 0
+    for i, kv in ipairs(not empty and d.kv or {}) do
+      n = i
+      local r = KVRow(i)
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, i == 1 and -10 or 0)
+      r:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+      r.label:SetText(kv[1] or "")
+      r.value:SetText(kv[2] ~= nil and tostring(kv[2]) or "-")
+      s.Ink(r.value, kv[3] or T.text)
+      r:Show()
+      prev = r
+    end
+    for i = n + 1, #self.kv do self.kv[i]:Hide() end
+    self.text:ClearAllPoints()
+    self.text:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -10)
+    self.text:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+    self.text:SetText(not empty and d.text or "")
+    self.text:SetShown(not empty and d.text ~= nil)
+    local below = (not empty and d.text and self.text) or prev
+    -- (0.5.2) 입력칸 한 줄(메모 등): d.input = { label = "작은 제목", text = "처음 글", hint = "빈 칸 글", onCommit = function(글) }
+    --   Enter로 onCommit. 입력 중(포커스)이면 다시 그려도 글을 덮어쓰지 않음
+    local hasIn = not empty and type(d.input) == "table"
+    if hasIn and not self.inBox then
+      self.inCap = s.Text(self, true, s.TYPE.caption, T.text2)
+      self.inBox = s.Input(self, 200, 26)
+      self.inBox:SetScript("OnEnterPressed", function(e)
+        local c = self.cur and self.cur.input
+        if c and c.onCommit then Safe("입력칸", c.onCommit, e:GetText() or "") end
+        e:ClearFocus()
+      end)
+      self.inBox:SetScript("OnEscapePressed", function(e) e:ClearFocus() end)
+      self.inHint = s.Text(self.inBox, false, s.TYPE.caption, T.muted)
+      self.inHint:SetPoint("LEFT", self.inBox, "LEFT", 8, 0)
+      self.inBox:HookScript("OnTextChanged", function(e) self.inHint:SetShown((e:GetText() or "") == "") end)
+    end
+    if self.inBox then
+      self.inCap:SetShown(hasIn)
+      self.inBox:SetShown(hasIn)
+      if hasIn then
+        self.inCap:ClearAllPoints()
+        self.inCap:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -12)
+        self.inCap:SetText(d.input.label or "")
+        self.inBox:ClearAllPoints()
+        self.inBox:SetPoint("TOPLEFT", self.inCap, "BOTTOMLEFT", 0, -6)
+        self.inBox:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+        if not (self.inBox.HasFocus and self.inBox:HasFocus()) then self.inBox:SetText(d.input.text or "") end
+        self.inHint:SetText(d.input.hint or "")
+        self.inHint:SetShown((self.inBox:GetText() or "") == "")
+        below = self.inBox
+      end
+    end
+    -- 작은 목록 (단계·보상 등)
+    local hasList = not empty and type(d.list) == "table"
+    if hasList and not self.sub_ then
+      self.listCap = s.Text(self, true, s.TYPE.caption, T.text2)
+      self.listHost = CreateFrame("Frame", nil, self)
+      self.sub_ = K.List(self.listHost, { twoLine = true, rowH = 40, rightW = 80,
+        onSelect = function(it) if self.cur and self.cur.onPick then self.cur.onPick(it) end end,
+        onEnter = function(row, it) if self.cur and self.cur.onEnter then self.cur.onEnter(row, it) end end,
+        onLeave = function(row) if self.cur and self.cur.onLeave then self.cur.onLeave(row) end end })
+    end
+    if self.sub_ then
+      self.listCap:SetShown(hasList)
+      self.listHost:SetShown(hasList)
+      if hasList then
+        self.listCap:ClearAllPoints()
+        self.listCap:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -12)
+        self.listCap:SetText(d.listTitle or "")
+        self.listHost:ClearAllPoints()
+        self.listHost:SetPoint("TOPLEFT", self.listCap, "BOTTOMLEFT", 0, -6)
+        self.listHost:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, (d.buttons and #d.buttons > 0) and 38 or 0)
+        self.sub_.sel = d.listSel
+        -- 같은 항목을 다시 그릴 때(자료 갱신)는 넘긴 자리를 그대로
+        local same = self.cur ~= nil and self.cur.title ~= nil and self.cur.title == d.title
+        self.sub_:SetItems(d.list, d.listKeepOff or same)
+      end
+    end
+    -- 단추 줄 (아래 왼쪽부터). 첫 단추만 primary가 되게 페이지에서 정함
+    for _, b in ipairs(self.btns) do b:Hide() end
+    local bp
+    for i, bd in ipairs(not empty and d.buttons or {}) do
+      local b = self.btns[i]
+      if not b then
+        b = s.NewButton(self, "", "secondary", 96, 28)
+        b:SetScript("OnClick", function(bb) if bb.fn then Safe("상세 단추", bb.fn, bb) end end)
+        self.btns[i] = b
+      end
+      b:SetLabel(bd[1])
+      b:SetKind(bd[2] or "secondary")
+      b:SetWidth(bd[4] or 110)
+      b.fn = bd[3]
+      b:ClearAllPoints()
+      if bp then b:SetPoint("LEFT", bp, "RIGHT", 6, 0) else b:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0) end
+      b:Show()
+      bp = b
+    end
+    self.cur = d
+  end
+  D:ShowItem(nil)
+  return D
+end
+
+-- 도구줄 --------------------------------------------------------------------------
+
+function K.Toolbar(parent)
+  local s = S()
+  local tb = CreateFrame("Frame", nil, parent)
+  tb:SetHeight(K.TOOL_H)
+  tb.pills = {}
+  -- list = { { key, 글 }, ... }, cur = 고른 key, fn = function(key)
+  function tb.SetPills(self, list, cur, fn)
+    for _, b in ipairs(self.pills) do b:Hide() end
+    local prev
+    for i, p in ipairs(list or {}) do
+      local b = self.pills[i]
+      if not b then
+        b = s.NewButton(self, "", "secondary", 70, 26)
+        b:SetScript("OnClick", function(bb) if bb.fn then Safe("필터", bb.fn, bb.key) end end)
+        self.pills[i] = b
+      end
+      b.key, b.fn = p[1], fn
+      b:SetLabel(p[2])
+      local tw = b.cText.GetStringWidth and tonumber(b.cText:GetStringWidth()) or 0
+      b:SetWidth(math.max(56, tw + 24))
+      b:SetKind(p[1] == cur and "selected" or "secondary")
+      b:ClearAllPoints()
+      if prev then b:SetPoint("LEFT", prev, "RIGHT", 6, 0) else b:SetPoint("LEFT", self, "LEFT", 0, 0) end
+      b:Show()
+      prev = b
+    end
+    self.lastPill = prev
+  end
+  function tb.SetCurrent(self, cur)
+    for _, b in ipairs(self.pills) do if b:IsShown() then b:SetKind(b.key == cur and "selected" or "secondary") end end
+  end
+  function tb.AddSearch(self, w, fn, hint)
+    if self.search then return self.search end
+    local e = s.Input(self, w or 180, 26)
+    e:SetScript("OnTextChanged", function(ee) if fn then Safe("검색", fn, ee:GetText() or "") end end)
+    e:SetScript("OnEscapePressed", function(ee) ee:ClearFocus() end)
+    e.hint = s.Text(e, false, s.TYPE.caption, s.T.muted)
+    e.hint:SetPoint("LEFT", e, "LEFT", 8, 0)
+    e.hint:SetText(hint or "검색")
+    e:HookScript("OnTextChanged", function(ee) ee.hint:SetShown((ee:GetText() or "") == "") end)
+    self.search = e
+    self:Place()
+    return e
+  end
+  function tb.SetPrimary(self, text, fn, w)
+    if not self.primary then
+      self.primary = s.NewButton(self, "", "primary", w or 120, 28)
+      self.primary:SetScript("OnClick", function(b) if b.fn then Safe("주 단추", b.fn, b) end end)
+    end
+    self.primary:SetLabel(text)
+    self.primary:SetWidth(w or 120)
+    self.primary.fn = fn
+    self.primary:SetShown(text ~= nil)
+    self:Place()
+    return self.primary
+  end
+  function tb.Place(self)
+    local x = 0
+    if self.primary and self.primary:IsShown() then
+      self.primary:ClearAllPoints()
+      self.primary:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+      x = (tonumber(self.primary:GetWidth()) or 120) + 8
+    end
+    if self.search then
+      self.search:ClearAllPoints()
+      self.search:SetPoint("RIGHT", self, "RIGHT", -x, 0)
+    end
+  end
+  return tb
+end
+
+-- 오른쪽 정보 레일 ------------------------------------------------------------------
+
+function K.Rail(parent)
+  local s = S()
+  local T = s.T
+  local rail = CreateFrame("Frame", nil, parent)
+  rail:SetWidth(s.SIZE.rail)
+  rail.bg = rail:CreateTexture(nil, "BACKGROUND")
+  rail.bg:SetAllPoints(rail)
+  s.Solid(rail.bg, T.bg1, 1)
+  rail.edge = s.Edge(rail, T.line, 1)
+  rail.blocks, rail.links = {}, {}
+  -- blocks = { { cap = "캡션", title = "굵은 줄", text = "보조 줄", bar = 0~1 }, ... }, links = { { 글, fn }, ... }
+  function rail.Show(self, blocks, links)
+    local prev
+    local iw = s.SIZE.rail - 28
+    for i, bl in ipairs(blocks or {}) do
+      local b = self.blocks[i]
+      if not b then
+        b = CreateFrame("Frame", nil, self)
+        b:SetSize(iw, 10)
+        b.cap = s.Text(b, false, s.TYPE.caption, T.muted)
+        b.cap:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+        b.title = NoWrap(s.Text(b, true, s.TYPE.body, T.text))
+        b.title:SetWidth(iw)
+        b.text = s.Text(b, false, s.TYPE.caption, T.text2)
+        b.text:SetWidth(iw)
+        b.barBg = b:CreateTexture(nil, "ARTWORK")
+        b.barBg:SetSize(iw, 6)
+        s.Solid(b.barBg, T.bg4, 1)
+        b.bar = b:CreateTexture(nil, "OVERLAY")
+        b.bar:SetPoint("TOPLEFT", b.barBg, "TOPLEFT", 0, 0)
+        b.bar:SetHeight(6)
+        s.Solid(b.bar, T.accent, 1)
+        self.blocks[i] = b
+      end
+      b.cap:SetText(bl.cap or "")
+      b.title:SetText(bl.title or "")
+      b.title:ClearAllPoints()
+      b.title:SetPoint("TOPLEFT", b.cap, "BOTTOMLEFT", 0, -6)
+      b.text:SetText(bl.text or "")
+      b.text:ClearAllPoints()
+      b.text:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -3)
+      local hasBar = tonumber(bl.bar) ~= nil
+      b.barBg:SetShown(hasBar)
+      b.bar:SetShown(hasBar and bl.bar > 0)
+      b.barBg:ClearAllPoints()
+      b.barBg:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -6)
+      if hasBar then b.bar:SetWidth(math.max(1, math.floor(iw * math.min(1, bl.bar)))) end
+      local h = 6 + 18 + 3 + ((bl.text and bl.text ~= "") and 30 or 0) + (hasBar and 12 or 0)
+      b:SetHeight(h)
+      b:ClearAllPoints()
+      if prev then b:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -16) else b:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -14) end
+      b:Show()
+      prev = b
+    end
+    for i = #(blocks or {}) + 1, #self.blocks do self.blocks[i]:Hide() end
+    for _, l in ipairs(self.links) do l:Hide() end
+    for i, ld in ipairs(links or {}) do
+      local l = self.links[i]
+      if not l then
+        l = s.NewButton(self, "", "secondary", iw, 30)
+        l.cText:ClearAllPoints()
+        l.cText:SetPoint("LEFT", l, "LEFT", 10, 0)
+        l.cText:SetJustifyH("LEFT")
+        l:SetScript("OnClick", function(b) if b.fn then Safe("레일 바로 가기", b.fn) end end)
+        self.links[i] = l
+      end
+      l:SetLabel(ld[1])
+      l.fn = ld[2]
+      l:ClearAllPoints()
+      if i == 1 then
+        if prev then l:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -18) else l:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -14) end
+      else
+        l:SetPoint("TOPLEFT", self.links[i - 1], "BOTTOMLEFT", 0, -6)
+      end
+      l:Show()
+    end
+  end
+  return rail
+end
+
+-- 설정 줄 --------------------------------------------------------------------------
+-- def = { label, desc, choices = { { 글, 값 }, ... }, get = function() → 값, set = function(값), action = { 글, fn } }
+
+function K.SettingRow(parent, def, onChange)
+  local s = S()
+  local T = s.T
+  local r = s.Card(parent)
+  r:SetHeight(K.SETTING_H)
+  r.def = def
+  r.label = NoWrap(s.Text(r, true, s.TYPE.body, T.text))
+  r.label:SetPoint("TOPLEFT", r, "TOPLEFT", K.PAD, -11)
+  r.label:SetText(def.label or "")
+  r.desc = s.Text(r, false, s.TYPE.caption, T.muted)
+  r.desc:SetPoint("TOPLEFT", r.label, "BOTTOMLEFT", 0, -4)
+  r.desc:SetText(def.desc or "")
+  r.btns = {}
+  local items = def.choices or { def.action }
+  local prev
+  for j = #items, 1, -1 do
+    local it = items[j]
+    local b = s.NewButton(r, it[1], "secondary", it.w or 76, 28)
+    b.value = it[2]
+    if prev then b:SetPoint("RIGHT", prev, "LEFT", -6, 0) else b:SetPoint("RIGHT", r, "RIGHT", -K.PAD, 0) end
+    b:SetScript("OnClick", function(self)
+      Safe("설정 " .. tostring(def.key or def.label), function()
+        if def.choices then def.set(self.value) else self.value() end
+        r:Refresh()
+        if onChange then onChange(def) end
+      end)
+    end)
+    r.btns[j] = b
+    prev = b
+  end
+  r.desc:SetPoint("RIGHT", prev or r, prev and "LEFT" or "RIGHT", -12, 0)
+  function r.Refresh(self)
+    if not self.def.choices then return end
+    local cur = self.def.get()
+    for _, b in ipairs(self.btns) do b:SetKind(b.value == cur and "selected" or "secondary") end
+  end
+  r:Refresh()
+  return r
+end
+
+-- 틀 ------------------------------------------------------------------------------
+
+-- 대시보드형: opts = { stats = n(0이면 없음), rail = true, title = 가운데 카드 제목 }
+--   P.stats(StatRow) · P.main(가운데 카드 Section, 내용은 P.main.body) · P.rail(Rail)
+function K.Dashboard(parent, opts)
+  opts = opts or {}
+  local P = { parent = parent, opts = opts }
+  if (opts.stats or 3) > 0 then P.stats = K.StatRow(parent, opts.stats or 3) end
+  if opts.rail then P.rail = K.Rail(parent) end
+  P.main = K.Section(parent, opts.title)
+  function P.Layout()
+    local w = W(parent)
+    local rw = P.rail and (S().SIZE.rail + 14) or 0
+    if P.rail then
+      P.rail:ClearAllPoints()
+      P.rail:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+      P.rail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    end
+    local top = 0
+    if P.stats then
+      P.stats:ClearAllPoints()
+      P.stats:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+      P.stats:SetWidth(w - rw)
+      P.stats:Layout()
+      top = K.STAT_H + K.GAP
+    end
+    P.main:ClearAllPoints()
+    P.main:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
+    P.main:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -rw, 0)
+    P.leftW = w - rw
+  end
+  OnSize(parent, P.Layout)
+  P.Layout()
+  return P
+end
+
+-- 목록+상세형: opts = { toolbar = true, stats = n, listTitle, detailTitle, ratio = 목록 폭 비율(0.55),
+--   detailLeft = true(상세를 왼쪽에), list = Kit.List opts }
+--   P.toolbar · P.stats · P.listCard(Section) · P.list(List) · P.detailCard(Section) · P.detail(Detail)
+function K.ListDetail(parent, opts)
+  opts = opts or {}
+  local P = { parent = parent, opts = opts }
+  if opts.toolbar then P.toolbar = K.Toolbar(parent) end
+  if (opts.stats or 0) > 0 then P.stats = K.StatRow(parent, opts.stats) end
+  P.listCard = K.Section(parent, opts.listTitle)
+  P.list = K.List(P.listCard.body, opts.list)
+  P.detailCard = K.Section(parent, opts.detailTitle)
+  P.detail = K.Detail(P.detailCard.body)
+  function P.Layout()
+    local w = W(parent)
+    local top = 0
+    if P.toolbar then
+      P.toolbar:ClearAllPoints()
+      P.toolbar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+      P.toolbar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+      top = K.TOOL_H + K.GAP
+    end
+    if P.stats then
+      P.stats:ClearAllPoints()
+      P.stats:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
+      P.stats:SetWidth(w)
+      P.stats:Layout()
+      top = top + K.STAT_H + K.GAP
+    end
+    local lw = math.floor((w - K.GAP) * (opts.ratio or 0.55))
+    local a, b = P.listCard, P.detailCard
+    if opts.detailLeft then a, b = b, a end
+    a:ClearAllPoints()
+    a:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
+    a:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+    a:SetWidth(opts.detailLeft and (w - K.GAP - lw) or lw)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", a, "TOPRIGHT", K.GAP, 0)
+    b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    P.listW = lw
+    P.top = top
+  end
+  OnSize(parent, P.Layout)
+  P.Layout()
+  return P
+end
+
+-- 설정형: opts = { groups = { { title = "묶음", defs = { def, ... } }, ... }, onChange = function(def) }
+--   묶음마다 제목 글 + 설정 줄 카드. 넘치면 휠로 넘김
+function K.Settings(parent, opts)
+  opts = opts or {}
+  local s = S()
+  local P = { parent = parent, rows = {}, caps = {}, off = 0 }
+  local items = {}
+  for _, g in ipairs(opts.groups or {}) do
+    if g.title then
+      local cap = s.Text(parent, true, s.TYPE.section, s.T.text)
+      cap:SetText(g.title)
+      P.caps[#P.caps + 1] = cap
+      items[#items + 1] = { cap = cap, h = 24 }
+    end
+    for _, def in ipairs(g.defs or {}) do
+      local r = K.SettingRow(parent, def, opts.onChange)
+      P.rows[#P.rows + 1] = r
+      items[#items + 1] = { row = r, h = K.SETTING_H + 8 }
+    end
+  end
+  P.items = items
+  function P.Layout()
+    local h = H(parent)
+    local y, skip = 0, P.off
+    for _, it in ipairs(items) do
+      local f = it.cap or it.row
+      if skip > 0 then
+        skip = skip - 1
+        f:Hide()
+      elseif -y + it.h > h + 8 then
+        f:Hide()
+      else
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y - (it.cap and 4 or 0))
+        if it.row then f:SetPoint("RIGHT", parent, "RIGHT", 0, 0) end
+        f:Show()
+        y = y - it.h
+      end
+    end
+  end
+  function P.Refresh()
+    for _, r in ipairs(P.rows) do r:Refresh() end
+    P.Layout()
+  end
+  if parent.EnableMouseWheel then
+    parent:EnableMouseWheel(true)
+    parent:SetScript("OnMouseWheel", function(_, d)
+      P.off = math.max(0, math.min(#items - 1, P.off - ((tonumber(d) or 0) > 0 and 1 or -1)))
+      P.Layout()
+    end)
+  end
+  OnSize(parent, P.Layout)
+  P.Layout()
+  return P
+end
+
+AC.Provide("Kit", K)

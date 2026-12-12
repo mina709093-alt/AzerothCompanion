@@ -557,7 +557,9 @@ local MODE_KO = { spf = "길찾기", pin = "지도 핀", wait = "전투 뒤 시�
 local function BuildBar()
   local S = ns.Skin
   local f = CreateFrame("Frame", nil, UIParent)
-  f:SetSize(320, 46)
+  S.Strip(f, { close = "안내 종료", onClose = function()   -- (0.5.6) 공통 얇은 띠
+    Safe("안내 종료 버튼", function() if cur then R.Stop(cur.owner, "button") end end)
+  end })
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:SetMovable(true)
@@ -568,33 +570,6 @@ local function BuildBar()
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
     if ns.db then ns.db.routeBarPos = { p, rp, x, y } end
-  end)
-  local bg = f:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints(f)
-  S.Solid(bg, S.BG, 0.92)
-  S.TopLine(f)
-  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.text:SetPoint("TOPLEFT", 8, -8)
-  f.text:SetPoint("TOPRIGHT", -8, -8)
-  f.text:SetJustifyH("LEFT")
-  f.text:SetWordWrap(false) -- (0.1.2) 긴 제목이 둘째 줄로 넘어가 거리 줄과 겹치지 않게 한 줄로("…")
-  if f.text.SetMaxLines then f.text:SetMaxLines(1) end
-  S.SetFont(f.text, true, 12, "")
-  f.text:SetTextColor(S.INK.text[1], S.INK.text[2], S.INK.text[3])
-  local stop = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  stop:SetSize(72, 18)
-  stop:SetPoint("BOTTOMRIGHT", -6, 5)
-  f.dist = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  f.dist:SetPoint("BOTTOMLEFT", 8, 7)
-  f.dist:SetPoint("RIGHT", stop, "LEFT", -6, 0) -- (0.1.2) 버튼 밑으로 들어가지 않게
-  f.dist:SetJustifyH("LEFT")
-  f.dist:SetWordWrap(false)
-  S.SetFont(f.dist, false, 11, "")
-  f.dist:SetTextColor(S.INK.label[1], S.INK.label[2], S.INK.label[3])
-  stop:SetText("안내 종료")
-  S.FlatButton(stop)
-  stop:SetScript("OnClick", function()
-    Safe("안내 종료 버튼", function() if cur then R.Stop(cur.owner, "button") end end)
   end)
   local p = ns.db and ns.db.routeBarPos
   f:ClearAllPoints()
@@ -611,19 +586,23 @@ UpdateBar = function()
   bar = bar or BuildBar()
   local s = cur.stops[cur.index]
   local title = s.title or "목적지"
-  -- (0.1.2) 방식(길찾기·지도 핀)은 아래 줄 앞에 둡니다. 제목이 길어 "…"로 줄어도 방식은 보이게
-  bar.text:SetText(string.format("%s (%d/%d)", title, cur.index, #cur.stops))
+  -- (0.5.7) 띠에는 "이름 · 거리"만. " - " 뒤의 용도(아이템 획득처 등)와 방식(길찾기·지도 핀)은 툴팁에
+  local line = title:match("^(.-) %- ") or title
+  if line == "" then line = title end
+  if #cur.stops > 1 then line = string.format("%s (%d/%d)", line, cur.index, #cur.stops) end
+  local sub
   local mode = MODE_KO[cur.mode] or tostring(cur.mode)
   if cur.paused then
-    bar.dist:SetText(mode .. " · 잠시 멈춤")
+    sub = "잠시 멈춤"
   elseif cur.mode == "wait" then
-    bar.dist:SetText("전투가 끝나면 안내를 시작합니다")
+    sub = "전투 뒤 시작"
   elseif cur.dist then
-    bar.dist:SetText(string.format("%s · 남은 거리 약 %d야드", mode, math.floor(cur.dist + 0.5)))
+    sub = string.format("%d야드", math.floor(cur.dist + 0.5))
   else
-    bar.dist:SetText(mode .. " · 다른 지역, 경로를 따라 이동하세요")
+    sub = "다른 지역"
   end
   bar:Show()
+  bar:SetLine(line, sub, { title, mode .. " · " .. sub .. (#cur.stops > 1 and string.format(" · 지점 %d/%d", cur.index, #cur.stops) or "") })
 end
 
 -- /비서 상태 줄
