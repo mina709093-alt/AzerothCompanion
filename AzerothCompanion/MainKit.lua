@@ -78,9 +78,30 @@ function K.Section(parent, title)
   s.Solid(c.headLine, T.line, 1)
   c.body = CreateFrame("Frame", nil, c)
   c.headBtns = {}
+  -- (0.5.13) 제목 오른쪽 끝 = 보이는 단추·알약 가운데 가장 왼쪽 것의 왼쪽 - 8 (길면 "…"로 줄임, 단추 밑으로 안 들어감)
+  function c.FitHead(self)
+    local left
+    for i = #self.headBtns, 1, -1 do
+      local b = self.headBtns[i]
+      if b:IsShown() then left = b break end
+    end
+    if self.headPill and self.headPill:IsShown() then left = self.headPill end
+    self.head:ClearAllPoints()
+    self.head:SetPoint("TOPLEFT", self, "TOPLEFT", K.PAD, -11)
+    if left then self.head:SetPoint("RIGHT", left, "LEFT", -8, 0)
+    else self.head:SetPoint("RIGHT", self, "RIGHT", -K.PAD, 0) end
+    pcall(self.head.SetJustifyH, self.head, "LEFT")
+  end
+  local function Refit(b)
+    if b and b.HookScript then
+      b:HookScript("OnShow", function() c:FitHead() end)
+      b:HookScript("OnHide", function() c:FitHead() end)
+    end
+  end
   function c.SetTitle(self, t)
     local has = t ~= nil and t ~= false
     self.head:SetText(has and t or "")
+    self:FitHead()
     self.head:SetShown(has)
     self.headLine:SetShown(has)
     self.body:ClearAllPoints()
@@ -94,6 +115,8 @@ function K.Section(parent, title)
     if prev then b:SetPoint("RIGHT", prev, "LEFT", -6, 0) else b:SetPoint("TOPRIGHT", self, "TOPRIGHT", -8, -7) end
     b:SetScript("OnClick", function(bb) if fn then Safe("카드 단추 " .. tostring(text), fn, bb) end end)
     self.headBtns[#self.headBtns + 1] = b
+    Refit(b)
+    self:FitHead()
     return b
   end
   -- 머리 오른쪽 알약 (단추가 있으면 그 왼쪽)
@@ -106,6 +129,7 @@ function K.Section(parent, title)
     end
     self.headPill:SetShown(text ~= nil and text ~= "")
     if text and text ~= "" then s.SetPill(self.headPill, text, col) end
+    self:FitHead()
   end
   c:SetTitle(title)
   return c

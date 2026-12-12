@@ -30,6 +30,10 @@ E.LEARN = {
   have = { base = 10, unknown = 10 },
   gold = { base = 500, vendor = 2000, unknown = 5000 }, -- 이동 부담 5실버(상인 20실버), 값 모름 50실버
 }
+-- (0.30.2) 얻는 곳을 모르는 안 배운 레시피: 다른 길이 없을 때만 쓰도록 큰 벌점(배우는 기술까지 추정이면 2배)
+E.NOSRC = { crafts = 40, mats = 600, have = 600, gold = 200000 }
+-- (0.30.2) 횟수 최소: 횟수가 비슷하면 재료가 적은(싼) 레시피를 고름. 1회 비용 = 1 + 재료 수 × 이 값
+E.CRAFT_MAT_W = 0.02
 E.UNKNOWN_MIN = 100        -- 골드 방법: 값 모르는 재료 1개 벌점의 최소(동)
 
 local function Price(id)
@@ -151,7 +155,7 @@ local function Prepare(cands, mode, prices, stock, ownW)
           unit = unit + m.n * w
         end
       end
-      if mode == "crafts" then unit = 1 + c.matN * 0.001
+      if mode == "crafts" then unit = 1 + c.matN * E.CRAFT_MAT_W
       elseif mode == "have" then unit = math.max(E.HAVE_WEIGHT, unit) end
       if mode == "mats" then unit = math.max(1, unit) end
       -- (0.29.0) 골드 최소 + 결과물 값 빼기: 1회 비용에서 되팔 값을 뺌(최소 1동)
@@ -167,6 +171,9 @@ local function Prepare(cands, mode, prices, stock, ownW)
           if kind == "auto" then feeCost = 0 end
         else
           feeCost = L.base + (fee == nil and kind ~= "auto" and L.unknown or 0)
+        end
+        if kind == "unknown" then
+          feeCost = feeCost + (E.NOSRC[mode] or E.NOSRC.crafts) * (c.learnSrc == "guess" and 2 or 1)
         end
       end
       if c.yellowSrc ~= "data" and conf > 0.4 then conf = 0.4 end

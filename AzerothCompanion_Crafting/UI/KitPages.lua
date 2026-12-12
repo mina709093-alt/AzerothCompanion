@@ -461,7 +461,7 @@ function KP.RecDraw(pg, keepOff)
   local stName = (ns.RECIPE_STATES and ns.RECIPE_STATES[pg.stateIdx] or { "", "상태: 전체" })[2]
   pg.stateBtn:SetLabel(stName)
   pg.stateBtn:SetKind(pg.stateIdx > 1 and "selected" or "ghost")
-  pg.P.listCard:SetTitle(sum and sum.total and ("레시피 %d/%d · 숙련도 %s 때 색"):format(sum.learnedN or 0, sum.total, tostring(sum.rank or "?"))
+  pg.P.listCard:SetTitle(sum and sum.total and ("레시피 %d/%d"):format(sum.learnedN or 0, sum.total)
     or "레시피")
   local items, selIt = {}, nil
   local lastGrp
@@ -901,7 +901,7 @@ function KP.SupDraw(pg, keepOff)
   local items, empty = {}, nil
   if key == nil then empty = "전문기술이 없습니다."
   elseif pg.tab == "want" then
-    pg.P.listCard:SetTitle("구할 것 · 직접 넣은 재료·레시피")
+    pg.P.listCard:SetTitle("구할 것") -- (0.30.1) 짧게: 머리 단추 4개와 겹치지 않게
     for _, w in ipairs(wItems) do
       local sub, pill
       if w.kind == "item" then
@@ -920,7 +920,7 @@ function KP.SupDraw(pg, keepOff)
   elseif not plan then empty = why
   elseif plan.done then empty = "목표 달성! 새 목표를 넣어 주세요."
   elseif pg.tab == "mats" then
-    pg.P.listCard:SetTitle(("재료 · 목표 %d · %s"):format(g.target, P.MODE_KO[g.mode] or ""))
+    pg.P.listCard:SetTitle(("목표 %d"):format(g.target)) -- (0.30.1) 방법 이름은 [계획]에
     local rows = {}
     if cmp then
       for _, r in ipairs(cmp.rows) do rows[#rows + 1] = r end
