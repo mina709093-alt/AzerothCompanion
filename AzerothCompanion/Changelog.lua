@@ -2,6 +2,10 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.12",
+    "제작 0.30.0이 함께 들어 있습니다: [재료]의 [구할 것] 목록과 Auctionator 쇼핑 목록 만들기, [계획]의 [계산 설정](야근 단계·결과물 값 빼기), 레시피의 쿨다운·필요한 것 표시, 약초채집·채광·무두질 채집 안내.",
+    "새 파일이 있으니 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",
+  },
   { ver = "0.5.11",
     "메인 창 공통 화면 틀에 위쪽 단추 줄(대시보드형)과 자세히 카드 제목 아래 알약 줄을 더했습니다. 제작 0.26.0 [추천] 화면이 씁니다.",
   },

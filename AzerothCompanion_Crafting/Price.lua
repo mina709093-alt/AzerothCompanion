@@ -45,6 +45,34 @@ function Pr.Unit(itemID)
   return nil
 end
 
+-- (0.29.0) 되팔 때 개당 값 → copper, 출처("ah" | "vendor"). 모르면 nil
+--   경매장: 시세 × 0.95(수수료) × Pr.SELL_TRUST(다 팔린다는 보장이 없어 절반만), 상점: 상인 판매가(GetItemInfo 11번째)
+--   둘 중 큰 쪽. 오래된 경매가(Pr.OLD_DAYS 넘음)는 쓰지 않습니다.
+Pr.SELL_TRUST = 0.5
+local function VendorSell(itemID)
+  local f = (type(C_Item) == "table" and C_Item.GetItemInfo) or rawget(_G, "GetItemInfo")
+  if type(f) ~= "function" then return nil end
+  local ok, v = pcall(function() return select(11, f(itemID)) end)
+  v = ok and Num(v) or nil
+  if v and v > 0 then return v end
+  return nil
+end
+function Pr.SellValue(itemID)
+  itemID = Num(itemID)
+  if not itemID then return nil end
+  local best, src
+  local api = V1()
+  if api then
+    local ah = Call(api, "GetAuctionPriceByItemID", itemID)
+    local age = ah and api.GetAuctionAgeByItemID and Num(select(2, pcall(api.GetAuctionAgeByItemID, Pr.CALLER, itemID)))
+    if ah and not (age and age > Pr.OLD_DAYS) then best, src = ah * 0.95 * Pr.SELL_TRUST, "ah" end
+  end
+  local v = VendorSell(itemID)
+  if v and (not best or v > best) then best, src = v, "vendor" end
+  if best then return math.floor(best), src end
+  return nil
+end
+
 -- 재료 줄 목록(id, short)의 부족분 예상 비용
 --   → { total(copper), known(가격 아는 종류 수), unknown(모르는 종류 수), ah, vendor(출처별 종류 수), old(오래된 경매가 수) }
 --   Auctionator가 없으면 nil
@@ -98,3 +126,37 @@ function Pr.CostText(rows)
   if c.old > 0 then tail[#tail + 1] = "오래된 경매가 " .. c.old .. "종" end
   return "부족분 예상 " .. Pr.Money(c.total) .. (#tail > 0 and ("(" .. table.concat(tail, " · ") .. ")") or "")
 end
+
+-- (0.28.0, 5단계) Auctionator 쇼핑 목록 만들기 (Auctionator.API.v1.CreateShoppingList + ConvertToSearchString)
+--   경매장 밖에서도 만들 수 있고, 같은 이름 목록이 있으면 Auctionator가 지우고 다시 만듭니다.
+--   이름에 ; ^ " 가 있으면 Auctionator가 오류를 내므로 뺍니다. rows = { { name, n } } → true, 넣은 수 / false, 이유
+function Pr.ShoppingAvailable()
+  local api = V1()
+  return api ~= nil and type(api.CreateShoppingList) == "function" and type(api.ConvertToSearchString) == "function"
+end
+
+local function Clean(name)
+  if type(name) ~= "string" then return nil end
+  name = name:gsub('[;%^"]', ""):match("^%s*(.-)%s*$")
+  if name == "" or name:find("^아이템 #") then return nil end
+  return name
+end
+
+function Pr.MakeShoppingList(listName, rows)
+  if not Pr.ShoppingAvailable() then return false, "Auctionator가 없거나 쇼핑 목록 기능이 없습니다" end
+  local api = V1()
+  local terms = {}
+  for _, r in ipairs(rows or {}) do
+    local name = Clean(r.name)
+    local n = Num(r.n)
+    if name and n and n > 0 then
+      local ok, str = pcall(api.ConvertToSearchString, Pr.CALLER, { searchString = name, isExact = true, quantity = math.floor(n) })
+      if ok and type(str) == "string" then terms[#terms + 1] = str end
+    end
+  end
+  if #terms == 0 then return false, "살 재료가 없습니다" end
+  local ok, err = pcall(api.CreateShoppingList, Pr.CALLER, Clean(listName) or "상수팩", terms)
+  if not ok then return false, tostring(err) end
+  return true, #terms
+end
+

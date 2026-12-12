@@ -110,7 +110,22 @@ local function PriceTable(cands)
 end
 
 -- 후보에 방법별 1회 비용(unit)·배우는 비용(fee)·신뢰를 붙임
+-- (0.29.0) 1회 만들 때 결과물을 되팔면 돌아오는 돈(동). 결과물·값을 모르면 0
+function E.OutValue(c)
+  local db = ns.db
+  local r = db and db.recipes and db.recipes[c.id]
+  local out = type(r) == "table" and Num(r.out)
+  if not out or not (ns.Price and ns.Price.SellValue) then return 0 end
+  local v = ns.Price.SellValue(out)
+  if not v then return 0 end
+  local qmin, qmax = Num(r.qmin) or 1, Num(r.qmax) or Num(r.qmin) or 1
+  local q = (qmin + qmax) / 2
+  if q < 1 then q = 1 end
+  return v * q
+end
+
 local function Prepare(cands, mode, prices, stock, ownW)
+  local net = mode == "gold" and P.NetValue and P.NetValue()
   -- 골드 방법의 "값 모름" 벌점 = 아는 재료 값 가운데값의 2배(최소 E.UNKNOWN_MIN)
   local known = {}
   for _, e in pairs(prices) do if e.unit then known[#known + 1] = e.unit end end
@@ -139,6 +154,12 @@ local function Prepare(cands, mode, prices, stock, ownW)
       if mode == "crafts" then unit = 1 + c.matN * 0.001
       elseif mode == "have" then unit = math.max(E.HAVE_WEIGHT, unit) end
       if mode == "mats" then unit = math.max(1, unit) end
+      -- (0.29.0) 골드 최소 + 결과물 값 빼기: 1회 비용에서 되팔 값을 뺌(최소 1동)
+      local value = 0
+      if mode == "gold" and net then
+        value = E.OutValue(c)
+        if value > 0 then unit = math.max(1, unit - value) end
+      end
       local feeCost = 0
       if not c.learned then
         if mode == "gold" then
@@ -154,6 +175,7 @@ local function Prepare(cands, mode, prices, stock, ownW)
       for k, v in pairs(c) do e[k] = v end
       e.unit, e.gold, e.unknownN, e.oldN, e.conf = unit, gold, unknownN, oldN, conf
       e.acq, e.fee, e.feeSrc, e.feeCost = kind, fee, feeSrc, feeCost
+      e.value = value
       out[#out + 1] = e
     end
   end
@@ -380,7 +402,7 @@ function E.Build(key, target, mode, have)
   local db = ns.db
   local need, order = {}, {}
   local reagents, unknownKinds, oldKinds, seenUnknown, seenOld = 0, 0, 0, {}, {}
-  local fees, feeUnknown = 0, 0
+  local fees, feeUnknown, values = 0, 0, 0
   local confSum, confN, weakest, weakConf = 0, 0, nil, 2
   for si, st in ipairs(plan.steps) do
     local c = cands[st.ci]
@@ -393,6 +415,8 @@ function E.Build(key, target, mode, have)
     if not st.learned then plan.learnFirst[#plan.learnFirst + 1] = st end
     -- 골드(아는 값만), 모르는 재료
     st.cost = c.gold * st.crafts
+    st.value = (c.value or 0) * st.crafts
+    values = values + st.value
     st.unknownN, st.oldN = c.unknownN, c.oldN
     reagents = reagents + st.cost
     for _, m in ipairs(st.mats) do
@@ -432,6 +456,7 @@ function E.Build(key, target, mode, have)
       elseif saves > 0 then reasons[#reasons + 1] = { kind = "learnSaves", amount = saves,
         unit = mode == "gold" and "copper" or (mode == "crafts" and "crafts" or "mats") } end
     end
+    if st.value > 0 then reasons[#reasons + 1] = { kind = "sells", amount = st.value } end
     if c.unknownN > 0 then reasons[#reasons + 1] = { kind = "unknownPrice", n = c.unknownN } end
     if c.yellowSrc ~= "data" then reasons[#reasons + 1] = { kind = "estimate" } end
     st.reasons = reasons
@@ -448,7 +473,8 @@ function E.Build(key, target, mode, have)
     if a.n ~= b.n then return a.n > b.n end
     return a.id < b.id
   end)
-  plan.costs = { reagents = reagents, fees = fees, total = reagents + fees, unknownKinds = unknownKinds,
+  plan.costs = { reagents = reagents, fees = fees, total = reagents + fees, value = values, net = values > 0 or nil,
+    unknownKinds = unknownKinds,
     oldKinds = oldKinds, feeUnknown = feeUnknown, priced = ns.Price and ns.Price.Available() or false }
   local score = confN > 0 and confSum / confN or 1
   plan.confidence = { score = score, label = score >= 0.7 and "높음" or (score >= 0.4 and "보통" or "낮음"), weakest = weakest }
@@ -474,6 +500,8 @@ function E.ReasonText(r)
     return string.format("배우면 전체가 %s 줄어듭니다", Amount(r.amount, r.unit))
   elseif r.kind == "learnNeeded" then
     return "배워야 이 구간을 올릴 수 있습니다"
+  elseif r.kind == "sells" then
+    return string.format("만든 것을 팔면 약 %s 돌아옵니다(추정)", Money(r.amount))
   elseif r.kind == "unknownPrice" then
     return string.format("재료 %d종 가격 모름(경매장을 한 번 훑어 주세요)", r.n)
   elseif r.kind == "estimate" then

@@ -55,12 +55,42 @@ function P.Yellow(gray, obsColor, obsRank, base)
   return y
 end
 
--- 숙련도 s에서 한 번 만들 때 오를 확률
+-- (0.29.0) 유산 특성 "Working Overtime"(야근): 단계당 숙련 확률 +4%, 최대 5단계.
+--   곱셈(기본 확률 × (1 + 0.04 × 단계))으로 봅니다. [추정: SkillUp Forever가 표본 408회로 곱셈에 맞춤. 게임 공식 미확인]
+--   계정 공통 설정 db.overtime(0~5). 게임에서 단계를 읽는 함수는 찾지 못해 사용자가 정합니다.
+P.OVERTIME_STEP, P.OVERTIME_MAX = 0.04, 5
+function P.Overtime()
+  local n = Num(ns.db and ns.db.overtime) or 0
+  if n < 0 then n = 0 elseif n > P.OVERTIME_MAX then n = P.OVERTIME_MAX end
+  return math.floor(n)
+end
+function P.SetOvertime(n)
+  if not ns.db then return false end
+  n = Num(n) or 0
+  if n < 0 or n > P.OVERTIME_MAX then n = 0 end
+  ns.db.overtime = math.floor(n) > 0 and math.floor(n) or nil
+  if ns.Changed then ns.Changed("opts") end
+  return true
+end
+
+-- (0.29.0) 골드 최소 계산에서 결과물 값(되팔면 돌아오는 돈)을 빼기. 기본 끔. 계정 공통 db.netValue
+function P.NetValue() return ns.db and ns.db.netValue == true or false end
+function P.SetNetValue(on)
+  if not ns.db then return false end
+  ns.db.netValue = on and true or nil
+  if ns.Changed then ns.Changed("opts") end
+  return true
+end
+
+-- 숙련도 s에서 한 번 만들 때 오를 확률 (0.29.0: 야근 보정 포함, 1을 넘지 않음)
 function P.Chance(gray, yellow, s)
   if not (gray and yellow and s) then return 0 end
   if s >= gray then return 0 end
   if s < yellow then return 1 end
-  return (gray - s) / (gray - yellow)
+  local p = (gray - s) / (gray - yellow)
+  local ot = P.Overtime()
+  if ot > 0 then p = math.min(1, p * (1 + P.OVERTIME_STEP * ot)) end
+  return p
 end
 
 -- 숙련도 s에서의 예상 색 (0 주황, 1 노랑, 2 초록, 3 회색)
@@ -217,6 +247,8 @@ local function Candidates(key)
       -- (고도화 3단계) Forever에서 얻는 방법이 확인되지 않은 안 배운 레시피는 추천하지 않음
       local skip = not e.learned and learnSrc ~= "seen" and P.SKIP_UNVERIFIED and ns.Know
         and ns.Know.State(e.id) == "unverified"
+      -- (0.29.0) 쿨다운이 있는 레시피(게임에서 봄)는 반복 제작이 안 되므로 계획에서 뺌
+      if e.cd then skip = true end
       if not skip then out[#out + 1] = {
         id = e.id, name = e.name, learned = e.learned, gray = gray, yellow = y,
         learnAt = learnAt, learnKnown = learnKnown, learnSrc = learnSrc, learnBorrowed = learnBorrowed, yellowSrc = base and "data" or "guess",

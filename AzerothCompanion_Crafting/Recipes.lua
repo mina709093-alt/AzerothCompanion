@@ -70,6 +70,35 @@ ns.On("GET_ITEM_INFO_RECEIVED", OnItemLoaded)
 
 -- 레시피 하나 읽기 ------------------------------------------------------------------
 
+-- (0.29.0) 쿨다운이 있는 레시피면 남은 초(0이면 지금은 쓸 수 있음), 없으면 nil
+--   C_TradeSkillUI.GetRecipeCooldown → cooldown, isDayCooldown, charges, maxCharges
+function R.Cooldown(id)
+  local t = rawget(_G, "C_TradeSkillUI")
+  local fn = type(t) == "table" and t.GetRecipeCooldown
+  if type(fn) ~= "function" then return nil end
+  local ok, cd, isDay, _, maxCharges = pcall(fn, id)
+  if not ok then return nil end
+  cd, maxCharges = Num(cd), Num(maxCharges)
+  if (cd and cd > 0) or isDay == true or (maxCharges and maxCharges > 0) then return cd or 0 end
+  return nil
+end
+
+-- (0.29.0) 필요한 것(작업대·도구 등) 이름 목록. 없으면 nil
+--   C_TradeSkillUI.GetRecipeRequirements → { { name, met }, ... }
+function R.Requirements(id)
+  local t = rawget(_G, "C_TradeSkillUI")
+  local fn = type(t) == "table" and t.GetRecipeRequirements
+  if type(fn) ~= "function" then return nil end
+  local ok, list = pcall(fn, id)
+  if not ok or type(list) ~= "table" then return nil end
+  local out = {}
+  for _, q in ipairs(list) do
+    local n = type(q) == "table" and Str(q.name)
+    if n then out[#out + 1] = n end
+  end
+  return out[1] and out or nil
+end
+
 local schematicRead = {} -- 이번 접속에서 재료표를 읽은 레시피
 
 -- → 레시피 표(재료표를 이번에 읽었으면 reagents 등 포함), 배움, 지금 색
@@ -88,6 +117,11 @@ function R.ReadOne(id, profKey)
   if info.isSalvageRecipe == true or info.isGatheringRecipe == true or info.isRecraft == true then r.special = true end
   local learned = info.learned == true
   local color = learned and Num(info.relativeDifficulty) or nil
+  -- (0.29.0) 쿨다운·필요한 것(작업대·도구)을 게임에서 읽음. 한 번 본 값은 남김(Finish가 덮어쓰기만 하므로)
+  local cd = R.Cooldown(id)
+  if cd then r.cd, r.cdUntil = true, cd > 0 and (time() + cd) or nil end
+  local req = R.Requirements(id)
+  if req then r.req = req end
 
   local db = Tables()
   if not schematicRead[id] or not db.recipes[id] then
@@ -261,6 +295,7 @@ function R.List(key, filter)
         out[#out + 1] = {
           id = id, name = r.name, learned = isL, color = colors[id], gray = r.gray, ups = r.ups,
           out = r.out, outName = r.out and db.items[r.out], qmin = r.qmin, qmax = r.qmax, reagents = rg,
+          cd = r.cd, cdUntil = r.cdUntil, req = r.req,
         }
       end
     end
