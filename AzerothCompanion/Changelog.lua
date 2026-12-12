@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.11",
+    "메인 창 공통 화면 틀에 위쪽 단추 줄(대시보드형)과 자세히 카드 제목 아래 알약 줄을 더했습니다. 제작 0.26.0 [추천] 화면이 씁니다.",
+  },
   { ver = "0.5.10",
     "메인 창 오른쪽 자세히 카드의 내용이 길 때 아래 목록이 카드와 창 밖으로 넘쳐 보이던 문제를 고쳤습니다. 이제 카드 안에서 잘리고, 자리가 없으면 목록 개수만 보여 줍니다.",
     "제작 0.25.0이 함께 들어 있습니다: 새 계획 계산(배우는 수고까지 따짐), '골드 최소' 방법, 단계별 예상 재료값과 고른 이유. 레시피 자료는 공개 라이선스 자료(LibProfessionDB)로 바꿨습니다.",

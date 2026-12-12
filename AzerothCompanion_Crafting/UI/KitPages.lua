@@ -1,11 +1,13 @@
 -- (0.23.0) 제작 메뉴 = 코어 공통 페이지 틀(AzerothCompanion.Get("Kit"), 코어 0.5.2+) 카드 페이지 (AGENTS.md 0-0절)
 --   예전 창(UI/Main.lua)을 메인 창에 붙이지 않고 페이지를 새로 그립니다. 자료 함수는 예전 화면과 같은 것(Recipes·Plan·Planner·
 --   Stock·Sources·Trip·Check·Know)을 그대로 씁니다. 예전 창은 예전 창 스위치·코어가 없을 때를 위해 남겨 둡니다.
---   네 페이지 모두 위 도구줄 알약 = 전문기술(누르면 그 전문기술로), 숫자 칸, 왼쪽 목록 카드, 오른쪽 자세히 카드.
---   현황  : 숫자 칸(숙련도·목표·안 배운 레시피·획득처 미확인) · 전문기술 목록 · 상세(상태·다음 할 일·[계획][레시피][수급])
---   레시피: 검색칸 · 머리 단추 [전체/배움/안 배움][상태: …] · 레시피 목록 · 상세(획득 정보·재료·획득처 목록(누르면 길 안내)·메모·[정보 틀림])
---   계획  : 맨 위 "목표" 줄(누르면 목표 입력·빠른 목표·[지우기]) + 단계 목록 · 머리 단추 [방법: …] · 상세(재료 표·가능 횟수·부족·대체·주의)
---   수급  : 머리 단추 [재료][동선][체크] · 재료(부족 먼저)/들를 곳/체크 목록 · 상세(획득처 목록·길 안내·손 체크)
+--   (0.26.0) 탭 [추천][레시피][계획][재료] (페이지 id는 home·recipes·plan·supply 그대로). 모든 페이지 위 도구줄 알약 = 전문기술.
+--   추천  : Dashboard(코어 0.5.11 도구줄) · "지금 할 일" 카드(동사 제목·알약·왜/비용/재료/다음·주 단추·다른 방법) · 오른쪽 레일.
+--           목표가 없으면 자동 목표(지금 최대 숙련도 또는 다음 단계 끝, 저장 안 함)
+--   레시피: 검색칸 · 머리 단추 [추천순/숙련도순/이름순][전체/배움/안 배움][상태: …] · 추천순은 3구역(지금 쓸 것·배울 가치·나머지)
+--           · 줄 툴팁 = 글 툴팁(F12 안 잡힘) · 상세(알약: 배움·믿을 만함, 획득처 목록(누르면 길 안내)·메모·[정보 틀림])
+--   계획  : 도구줄 [목표 바꾸기] · 맨 위 "목표" 줄 + 단계 목록 · 머리 단추 [방법: …] · 상세(재료 표·가능 횟수·이유·대체)
+--   재료  : 머리 단추 [재료][동선][체크] · 재료(부족 먼저)/들를 곳/체크 목록 · 상세(획득처 목록·길 안내·손 체크)
 --   예전 상세 화면(recipe·source·check)으로 여는 요청(UI.Open)은 KP.Go가 해당 페이지와 고른 줄로 바꿉니다.
 local _, ns = ...
 if not ns.AC or not ns.UI then return end
@@ -77,6 +79,7 @@ local function SourceItems(list, T)
   return out
 end
 local function GoStop(it) if it and it.stop and ns.Go then Safe("길 안내", ns.Go.To, it.stop) end end
+function KP.RSState() return ns.Sources and ns.Sources.RSState and ns.Sources.RSState() or "none" end
 
 -- 페이지 등록 도우미
 local function Register(id, title, order, build, draw)
@@ -89,102 +92,272 @@ local function Register(id, title, order, build, draw)
     refresh = function(pg) if pg.P then Safe(title .. " 갱신", draw, pg, true) end end })
 end
 
--- 현황 ---------------------------------------------------------------------------------------
-local BADGE_KO = { none = "목표 없음", done = "달성", learn = "배울 것 있음", mats = "재료 확보 필요", craft = "제작하기" }
-local function BadgeCol(T, b)
-  return ({ none = T.muted, done = T.success, learn = T.warning, mats = T.warning, craft = T.info })[b] or T.text
-end
-
+-- 추천 (0.26.0, 예전 "현황") ------------------------------------------------------------------
+--   Dashboard{ 도구줄(전문기술 알약), 가운데 "지금 할 일" 카드, 오른쪽 레일 }. 목표가 없으면 자동 목표(지금 최대 숙련도)로 계산.
+--   카드 = 동사 문장 제목 · 결과 부제 · 알약(믿을 만함·가격·재료) · 왜/비용/재료/다음 · 단추(주 단추 하나) · [다른 방법] 목록
 local function HomeBuild(parent, pg)
   local K = Kit()
-  pg.P = K.ListDetail(parent, { toolbar = true, stats = 4, listTitle = "전문기술", detailTitle = "자세히", ratio = 0.5,
-    list = { twoLine = true, rightW = 110, empty = "아직 기록된 전문기술이 없습니다. 접속 직후라면 잠시 뒤 다시 열어 보세요.",
-      onSelect = function(it) UI.prof = it.key Dirty() pg.draw(pg, true) end } })
+  pg.P = K.Dashboard(parent, { toolbar = true, stats = 0, rail = true, title = "지금 할 일" })
+  pg.P.detail = K.Detail(pg.P.main.body)
   pg.P.toolbar:SetPrimary("진단", function() if ns.DiagRun then Safe("진단 버튼", ns.DiagRun) end end, 80)
 end
 
-function KP.HomeDraw(pg, keepOff)
+-- 첫 단계의 재료 요약: "거친 돌 30 (가방 18 · 부족 12)" 최대 2종 + "외 n종"
+local function MatsLine(v)
+  if not v or #v.mats == 0 then return nil end
+  local parts = {}
+  for i, m in ipairs(v.mats) do
+    if i > 2 then parts[#parts + 1] = ("외 %d종"):format(#v.mats - 2) break end
+    parts[#parts + 1] = ("%s %d (가방 %d%s)"):format(m.name or ItemName(m.id), m.need or 0, m.bags or 0,
+      (m.short or 0) > 0 and (" · 부족 " .. m.short) or "")
+  end
+  return table.concat(parts, ", ")
+end
+
+-- 단계 한 줄 글: "120에서 ○○ 배우기" / "120~160 ○○"
+local function StepLine(s)
+  if not s then return nil end
+  if not s.learned then return ("%d에서 %s 배우기"):format(s.from, s.name or "?") end
+  return ("%d~%d · %s"):format(s.from, s.to, s.name or "?")
+end
+
+-- 지금 할 일 카드 자료 → d(ShowItem), rail blocks
+function KP.NowCard(key)
   local T = T_()
-  ProfPills(pg)
-  local key = UI.Prof()
-  local st = pg.P.stats
+  local P, PL = ns.Plan, ns.Planner
   local prof = key ~= nil and ns.Char().profs[key]
-  local pr = key ~= nil and ns.Plan and ns.Plan.Progress(key)
-  if type(prof) == "table" then
-    local v = tostring(prof.rank or "?") .. " / " .. tostring(prof.max or "?")
-    st:Set(1, "숙련도", v, (type(prof.bonus) == "number" and prof.bonus > 0) and ("보너스 +" .. prof.bonus) or ProfName(key), T.text)
-    if pr then
-      st:Set(2, "목표", pr.done and "달성" or (pr.pct .. "%"), pr.done and ("목표 " .. pr.target) or ("목표 " .. pr.target .. " · 남은 " .. pr.left),
-        pr.done and T.success or T.accent)
-    else
-      st:Set(2, "목표", "없음", "[계획]에서 정합니다", T.muted)
-    end
-    local sum = ns.Recipes and ns.Recipes.Summary(key)
-    if sum and sum.total and ns.HomeCounts then
-      local n, unk = ns.HomeCounts(key)
-      st:Set(3, "안 배운 레시피", tostring(n), "전체 " .. sum.total, n > 0 and T.text or T.success)
-      st:Set(4, "획득처 미확인", tostring(unk), "안 배운 것 중", unk > 0 and T.warning or T.success)
-    else
-      st:Set(3, "안 배운 레시피", "-", "전문기술 창을 열면 모입니다", T.muted)
-      st:Set(4, "획득처 미확인", "-", "", T.muted)
+  if type(prof) ~= "table" then
+    return { empty = "배운 전문기술이 없습니다. 도시의 전문기술 상급자에게 배우면 여기에 나옵니다." }
+  end
+  local sum = ns.Recipes and ns.Recipes.Summary(key)
+  if not (sum and sum.total) then
+    return { title = "레시피를 아직 모릅니다", sub = prof.name,
+      text = "게임의 이 전문기술 창을 한 번 열어 주세요. 채광·약초채집·무두질 같은 채집 전문기술은 만드는 레시피가 없고, 채집하면서 숙련도가 오릅니다." }
+  end
+  local plan, why, auto, target = nil, nil, false, nil
+  if PL and PL.NowPlan then plan, why, auto, target = PL.NowPlan(key) end
+  local goalText = target and (("목표 %d"):format(target) .. (auto and " (자동)" or "")) or "목표 없음"
+  if not plan then
+    return { title = "할 일을 계산하지 못했습니다", sub = prof.name .. " · " .. goalText, text = why or "",
+      buttons = { { "목표 정하기", "primary", function() KP.Go("plan", key) end, 100 } } }
+  end
+  if plan.done or plan.from == plan.to then
+    local nr = plan.nextRank
+    return { title = "목표 달성!", sub = prof.name .. " · " .. goalText,
+      text = nr and ("다음 단계는 %s 상급자에게 배우면 열립니다."):format(nr.name or "") or "새 목표를 정해 보세요.",
+      buttons = { { "목표 바꾸기", "primary", function() KP.Go("plan", key) end, 100 } } }
+  end
+  local s = plan.steps and plan.steps[1]
+  local views = {}
+  if PL and s then views = PL.Steps(plan) or {} end
+  local v = views[1]
+  local badges = {}
+  if s and s.conf and ns.Engine then
+    local c = ns.Engine.ConfText(s.conf)
+    badges[#badges + 1] = { "믿을 만함 " .. c, c == "높음" and T.success or (c == "보통" and T.info or T.warning) }
+  elseif plan.confidence then
+    badges[#badges + 1] = { "믿을 만함 " .. plan.confidence.label, T.info }
+  end
+  if ns.Price and ns.Price.Available() then badges[#badges + 1] = { "Auctionator 가격", T.text2 }
+  else badges[#badges + 1] = { "가격 모름", T.muted } end
+  if v then
+    if #v.short > 0 then badges[#badges + 1] = { "재료 부족 " .. #v.short .. "종", T.warning }
+    elseif #v.mats > 0 then badges[#badges + 1] = { "재료 충분", T.success } end
+  end
+  if not s then
+    -- 단계가 없음: 상급자 단계 또는 빈 구간
+    local nr = plan.nextRank
+    local gp = plan.gaps and plan.gaps[1]
+    local stop
+    if nr and nr.trainer and ns.Go and ns.Go.StopForTrainer then stop = ns.Go.StopForTrainer(nr.trainer) end
+    return { title = nr and ("상급자에게 %s 배우기"):format(nr.name or "다음 단계") or "쓸 레시피를 모릅니다",
+      sub = prof.name .. " · " .. goalText, badges = badges,
+      text = gp and ("%d~%d 구간에 쓸 레시피를 모릅니다. 상급자 창을 열어 새 레시피를 확인해 주세요."):format(gp.from, gp.to)
+        or "최대 숙련도에 닿았습니다. 상급자에게 다음 숙련 단계를 배워야 더 오릅니다.",
+      buttons = { stop and { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 }
+        or { "계획 보기", "primary", function() KP.Go("plan", key) end, 100 } } }
+  end
+  local colorKo = ns.DIFF_KO and ns.DIFF_KO[s.color]
+  local d = { badges = badges, kv = {} }
+  local stop
+  if not s.learned then
+    d.title = ("%s 배우기"):format(s.name or "?")
+    d.sub = ("숙련도 %d에서 · 배운 뒤 %d → %d"):format(s.from, s.from, s.to)
+    if s.learnKnown and ns.Trainer and ns.Go then
+      local t = ns.Trainer.ForRecipe(s.id)[1]
+      stop = t and ns.Go.StopForTrainer(t) or nil
     end
   else
-    for i = 1, 4 do st:Set(i, ({ "숙련도", "목표", "안 배운 레시피", "획득처 미확인" })[i], "-", "", T.muted) end
+    d.title = ("%s %s 만들기"):format(s.name or "?", P.CraftsText(s.craftsLo, s.crafts, s.craftsHi))
+    d.sub = ("숙련도 %d → 약 %d%s"):format(s.from, s.to, colorKo and (" · 처음 " .. colorKo) or "")
   end
-  -- 전문기술 목록
-  local items = {}
-  for _, e in ipairs(UI.Profs()) do
-    local sub = {}
-    local p2 = ns.Plan and ns.Plan.Progress(e.key)
-    if p2 then sub[#sub + 1] = p2.done and ("목표 " .. p2.target .. " 달성") or ("목표 " .. p2.target .. " · " .. p2.pct .. "%") end
-    local sum = ns.Recipes and ns.Recipes.Summary(e.key)
-    if sum and sum.total then sub[#sub + 1] = ("레시피 %d/%d"):format(sum.learnedN or 0, sum.total)
-    elseif not e.gone then sub[#sub + 1] = "레시피 아직 안 모임" end
-    sub[#sub + 1] = UI.SourceText(e.source) .. " · " .. ns.Ago(e.seenAt)
-    local v = tostring(e.rank or "?") .. " / " .. tostring(e.max or "?")
-    items[#items + 1] = { key = e.key, title = e.gone and (e.name .. " (지금은 배우지 않음)") or e.name, sub = table.concat(sub, " · "),
-      right = v, dim = e.gone, dot = p2 and (p2.done and T.success or T.accent) or nil }
+  local why1 = KP.ReasonLines(s.reasons, 1)[1]
+  d.kv[#d.kv + 1] = { "왜", why1 and why1:gsub("^· ", "") or (s.learned and "지금 배운 레시피 중 이 구간에 가장 알맞습니다" or "이 구간을 올리려면 배워야 합니다") }
+  local Money = ns.Price and ns.Price.Money
+  if Money and plan.costs and plan.costs.priced then
+    d.kv[#d.kv + 1] = { "비용", "약 " .. Money(s.cost or 0) .. ((s.unknownN or 0) > 0 and (" + 값 모름 %d종"):format(s.unknownN) or ""), T.gold }
   end
-  pg.P.list.sel = key
-  pg.P.list:SetItems(items, keepOff)
-  pg.count = #items
-  if type(prof) ~= "table" then
-    pg.P.detail:ShowItem({ empty = "전문기술을 고르면 상태와 다음 할 일이 나옵니다." })
-    return
+  if not s.learned then d.kv[#d.kv + 1] = { "배우기", P.LearnText(s) .. (ns.Trainer and (" · " .. ns.Trainer.SourceText(s.id, key, true)) or "") } end
+  local ml = MatsLine(v)
+  if ml then d.kv[#d.kv + 1] = { "재료", ml, v and #v.short > 0 and T.warning or nil } end
+  local nxt = plan.steps[2]
+  d.kv[#d.kv + 1] = { "다음", nxt and StepLine(nxt) or ("목표 %d 도착"):format(plan.to) }
+  d.buttons = {}
+  if stop then d.buttons[#d.buttons + 1] = { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 } end
+  if v and #v.short > 0 then
+    d.buttons[#d.buttons + 1] = { "부족한 재료", #d.buttons == 0 and "primary" or "secondary", function() KP.Go("supply", key) end, 100 }
   end
-  local badge, todo = "none", {}
-  if ns.HomeTodo then badge, todo = ns.HomeTodo(key) end
-  local kv = { { "상태", BADGE_KO[badge], BadgeCol(T, badge) } }
-  if pr then kv[#kv + 1] = { "목표", pr.done and ("%d 달성"):format(pr.target) or ("%d · 남은 %d · %d%%"):format(pr.target, pr.left, pr.pct) } end
-  local sum = ns.Recipes and ns.Recipes.Summary(key)
-  if sum and sum.total then kv[#kv + 1] = { "레시피", ("%d / %d 배움"):format(sum.learnedN or 0, sum.total) } end
-  local list = {}
-  for i, t in ipairs(todo) do list[#list + 1] = { key = "t" .. i, title = t } end
-  local text
-  if #list == 0 then
-    text = badge == "none" and "목표 숙련도를 정하면 할 일이 나옵니다([계획])."
-      or badge == "done" and "목표를 이뤘습니다. 새 목표를 정해 보세요."
-      or "남은 준비가 없습니다. [계획]의 순서대로 만들면 됩니다."
+  if not s.learned then
+    d.buttons[#d.buttons + 1] = { "획득 경로", #d.buttons == 0 and "primary" or "secondary", function() KP.Go("recipe", { key = key, id = s.id }) end, 90 }
   end
-  pg.P.detail:ShowItem({ title = prof.name or tostring(key), sub = "레시피는 전문기술 창을 열면 모입니다", kv = kv, text = text,
-    list = #list > 0 and list or nil, listTitle = ("다음 할 일 %d"):format(#list),
-    buttons = { { "계획 보기", "primary", function() KP.Go("plan", key) end, 100 },
-      { "레시피", "secondary", function() KP.Go("recipes", key) end, 90 },
-      { "수급", "secondary", function() KP.Go("supply", key) end, 80 } } })
+  if #d.buttons == 0 then d.buttons[#d.buttons + 1] = { "계획 보기", "primary", function() KP.Go("plan", key) end, 90 } end
+  -- 다른 방법(대체 레시피) = 카드 안 작은 목록
+  local alts = PL and PL.Alts and PL.Alts(key, plan, 1) or {}
+  if #alts > 0 then
+    d.list = {}
+    for i, a in ipairs(alts) do
+      d.list[#d.list + 1] = { key = "a" .. i, title = a.name or "?",
+        sub = ("약 %d회%s"):format(a.crafts or 0, (a.to and a.to < s.to) and (" · %d까지"):format(a.to) or ""),
+        pill = a.tags and a.tags[1] and { a.tags[1], T.info } or nil }
+    end
+    d.listTitle = ("다른 방법 %d"):format(#alts)
+  end
+  d.goalText, d.plan, d.view, d.auto, d.target = goalText, plan, v, auto, target
+  return d
+end
+
+function KP.HomeDraw(pg)
+  ProfPills(pg)
+  local key = UI.Prof()
+  local d = KP.NowCard(key)
+  pg.card = d
+  pg.P.detail:ShowItem(d)
+  pg.count = d.title and 1 or 0
+  -- 오른쪽 레일
+  local prof = key ~= nil and ns.Char().profs[key]
+  local blocks = {}
+  if type(prof) == "table" then
+    local rank, target = tonumber(prof.rank) or 0, d.target
+    blocks[#blocks + 1] = { cap = "숙련도", title = ("%d / %s"):format(rank, tostring(prof.max or "?")),
+      text = d.goalText or "목표 없음", bar = target and target > 0 and math.min(1, rank / target) or nil }
+    local plan = d.plan
+    local nxt = plan and plan.steps and plan.steps[2]
+    if plan and not plan.done then
+      blocks[#blocks + 1] = { cap = "다음 단계", title = nxt and StepLine(nxt) or "없음",
+        text = nxt and (not nxt.learned and "배우기 필요" or ("약 %d회"):format(nxt.crafts or 0)) or ("남은 단계 %d"):format(#(plan.steps or {})) }
+      local cmp = ns.Stock and ns.Stock.Compare(plan)
+      if cmp then
+        local cost = ns.Price and ns.Price.Cost and ns.Price.Cost(cmp.rows)
+        blocks[#blocks + 1] = { cap = "재료", title = cmp.shortN > 0 and ("부족 %d종"):format(cmp.shortN) or "충분",
+          text = (cost and cost.known > 0) and ("부족분 약 " .. ns.Price.Money(cost.total)) or (ns.Price and ns.Price.Available() and "가격 모름" or "Auctionator 없음 · 개수 기준") }
+      end
+    end
+    local sum = ns.Recipes and ns.Recipes.Summary(key)
+    if sum and sum.total then
+      local unk = ns.HomeCounts and select(2, ns.HomeCounts(key)) or nil
+      blocks[#blocks + 1] = { cap = "자료 상태", title = ("레시피 %d/%d 배움"):format(sum.learnedN or 0, sum.total),
+        text = (unk and unk > 0) and ("획득처 미확인 %d · 상급자 창을 열면 더 정확해집니다"):format(unk) or "상급자 창을 열면 더 정확해집니다" }
+    end
+  end
+  pg.P.rail:Show(blocks, {
+    { "목표까지 계획", function() KP.Go("plan", key) end },
+    { "레시피 비교", function() KP.Go("recipes", key) end },
+    { "재료·경매장", function() KP.Go("supply", key) end } })
+  pg.rail = blocks
 end
 
 -- 레시피 -------------------------------------------------------------------------------------
 local FILTERS = { { "all", "전체" }, { "learned", "배움" }, { "unlearned", "안 배움" } }
+-- (0.26.0) 정렬: 추천순(지금 쓸 것 / 배울 가치 / 나머지 구역) · 숙련도순 · 이름순
+local SORTS = { { "rec", "추천순" }, { "skill", "숙련도순" }, { "name", "이름순" } }
+KP.SORTS = SORTS
+
+-- (0.26.0) 획득 정보 믿을 만함 알약(낱말 통일): 확인됨 / 외부 자료 / 추정 / 획득처 미확인 (+ 내가 표시한 틀림)
+local TRUST = { confirmed = { "확인됨", "success" }, external = { "외부 자료", "info" }, partial = { "외부 자료", "info" },
+  research = { "추정", "warning" }, trainerGuess = { "추정", "warning" }, unverified = { "획득처 미확인", "warning" },
+  none = { "획득처 미확인", "warning" } }
+function KP.TrustPill(state, id)
+  local T = T_()
+  local note = id and ns.Know and ns.Know.Note and ns.Know.Note(id)
+  if note and note.bad then return { "틀림 표시", T.danger } end
+  local t = TRUST[state] or TRUST.none
+  return { t[1], T[t[2]] or T.text2 }
+end
+
+-- 지금 숙련도에서 레시피 색(0 주황 1 노랑 2 초록 3 회색). 배운 것은 게임에서 본 색, 아니면 자료 색 구간으로 계산
+local function ColorNow(e, rank)
+  if e.color ~= nil then return e.color end
+  local st = ns.Plan and ns.Plan.Static and ns.Plan.Static(e.id)
+  local gray = (st and st.gray) or e.gray
+  if not gray or not rank then return nil end
+  local yellow = (st and st.yellow) or (gray - 40)
+  local green = (st and st.green) or math.floor((yellow + gray) / 2)
+  if rank >= gray then return 3 elseif rank >= green then return 2 elseif rank >= yellow then return 1 end
+  return 0
+end
+KP.ColorNow = ColorNow
+
+local function LearnAtOf(id)
+  local la = ns.Trainer and ns.Trainer.LearnAt(id)
+  if la then return la, true end
+  local st = ns.Plan and ns.Plan.Static and ns.Plan.Static(id)
+  return st and st.learn or nil, false
+end
+
+-- 추천순 구역: 1 지금 쓸 레시피(배움·주황/노랑) · 2 배울 가치(안 배움·지금~+50에서 배울 수 있고 아직 회색 아님) · 3 나머지
+function KP.RecGroup(e, rank)
+  local c = ColorNow(e, rank)
+  if e.learned then return (c == 0 or c == 1) and 1 or 3 end
+  local la = LearnAtOf(e.id)
+  if c ~= 3 and la and rank and la <= rank + 50 then return 2 end
+  return 3
+end
+local GROUP_KO = { "지금 쓸 레시피 (배움)", "배울 가치 있는 레시피", "나머지" }
+
+-- 줄 툴팁(글 툴팁, 최대 9줄). 아이템 툴팁이 아니라서 F12(재료 획득처)가 잡히지 않음
+function KP.RecTipLines(key, e, rank)
+  local out = { { e.name or "?", 1, 1, 1 } }
+  rank = rank or 0
+  local la, sure = LearnAtOf(e.id)
+  if e.learned then out[#out + 1] = { "배운 레시피" }
+  else out[#out + 1] = { "안 배움" .. (la and (" · 숙련도 %d부터 %s"):format(la, sure and "(확인됨)" or "(자료)") or "") } end
+  local st = ns.Plan and ns.Plan.Static and ns.Plan.Static(e.id)
+  if st and st.yellow then
+    out[#out + 1] = { ("오름 구간: 노랑 %d · 초록 %s · 회색 %d"):format(st.yellow, tostring(st.green or "?"), st.gray) }
+  elseif e.gray then out[#out + 1] = { ("회색 %d (노랑·초록은 약)"):format(e.gray) } end
+  if not e.learned and ns.Trainer then out[#out + 1] = { "배우는 법: " .. ns.Trainer.SourceText(e.id, key, true) } end
+  if ns.ReagentText then out[#out + 1] = { "재료(1회): " .. ns.ReagentText(e.reagents) } end
+  if not e.learned and e.gray and rank >= e.gray then out[#out + 1] = { "지금 숙련도에서는 회색(더 오르지 않음)" } end
+  out[#out + 1] = { "누르기: 자세히 · 획득 경로", 0.6, 0.6, 0.6 }
+  return out
+end
 
 local function RecBuild(parent, pg)
   local K = Kit()
-  pg.filter, pg.stateIdx, pg.search = "all", 1, ""
-  pg.P = K.ListDetail(parent, { toolbar = true, stats = 0, listTitle = "레시피", detailTitle = "자세히", ratio = 0.52,
+  pg.filter, pg.stateIdx, pg.search, pg.sort = "all", 1, "", "rec"
+  pg.P = K.ListDetail(parent, { toolbar = true, stats = 0, listTitle = "레시피", detailTitle = "자세히", ratio = 0.55,
     list = { twoLine = true, rightW = 90, empty = "",
-      onSelect = function(it) pg.sel = it.key pg.draw(pg, true) end } })
+      onSelect = function(it) if it.e then pg.sel = it.key pg.draw(pg, true) end end,
+      onEnter = function(row, it)
+        if not (it and it.e) or not GameTooltip then return end
+        Safe("레시피 툴팁", function()
+          GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+          for i, l in ipairs(KP.RecTipLines(UI.Prof(), it.e, pg.rank)) do
+            if i == 1 then GameTooltip:SetText(l[1], l[2], l[3], l[4]) else GameTooltip:AddLine(l[1], l[2] or 0.85, l[3] or 0.85, l[4] or 0.85, true) end
+          end
+          GameTooltip:Show()
+        end)
+      end,
+      onLeave = function() if GameTooltip then GameTooltip:Hide() end end } })
   pg.P.toolbar:AddSearch(170, function(t) pg.search = t pg.draw(pg) end, "레시피·결과물 이름")
   pg.stateBtn = pg.P.listCard:AddHeadButton("상태: 전체", "ghost", 104, function()
     pg.stateIdx = (pg.stateIdx % #(ns.RECIPE_STATES or { 1 })) + 1
+    pg.draw(pg)
+  end)
+  pg.sortBtn = pg.P.listCard:AddHeadButton("추천순", "secondary", 70, function()
+    local i = 1
+    for j, f in ipairs(SORTS) do if f[1] == pg.sort then i = j end end
+    pg.sort = SORTS[(i % #SORTS) + 1][1]
     pg.draw(pg)
   end)
   pg.filterBtn = pg.P.listCard:AddHeadButton("전체", "secondary", 70, function()
@@ -203,13 +376,40 @@ function KP.RecDraw(pg, keepOff)
   local sum = key ~= nil and R and R.Summary(key)
   local list = (key ~= nil and R and ns.NarrowRecipes) and ns.NarrowRecipes(R.List(key, pg.filter) or {}, pg.search, pg.stateIdx) or {}
   for _, f in ipairs(FILTERS) do if f[1] == pg.filter then pg.filterBtn:SetLabel(f[2]) end end
+  for _, f in ipairs(SORTS) do if f[1] == pg.sort then pg.sortBtn:SetLabel(f[2]) end end
+  local prof = key ~= nil and ns.Char().profs[key]
+  local rank = type(prof) == "table" and tonumber(prof.rank) or nil
+  pg.rank = rank
+  if pg.sort == "name" then
+    local copy = {}
+    for i, e in ipairs(list) do copy[i] = e end
+    table.sort(copy, function(a, b) if a.name ~= b.name then return (a.name or "") < (b.name or "") end return a.id < b.id end)
+    list = copy
+  elseif pg.sort == "rec" then
+    local copy = {}
+    for i, e in ipairs(list) do copy[i] = e e.grp = KP.RecGroup(e, rank) e.cnow = ColorNow(e, rank) e.la = LearnAtOf(e.id) end
+    table.sort(copy, function(a, b)
+      if a.grp ~= b.grp then return a.grp < b.grp end
+      if a.grp == 1 and (a.cnow or 9) ~= (b.cnow or 9) then return (a.cnow or 9) < (b.cnow or 9) end
+      if a.grp == 2 and (a.la or 0) ~= (b.la or 0) then return (a.la or 0) < (b.la or 0) end
+      if (a.gray or 0) ~= (b.gray or 0) then return (a.gray or 0) < (b.gray or 0) end
+      if a.name ~= b.name then return (a.name or "") < (b.name or "") end
+      return a.id < b.id
+    end)
+    list = copy
+  end
   local stName = (ns.RECIPE_STATES and ns.RECIPE_STATES[pg.stateIdx] or { "", "상태: 전체" })[2]
   pg.stateBtn:SetLabel(stName)
   pg.stateBtn:SetKind(pg.stateIdx > 1 and "selected" or "ghost")
   pg.P.listCard:SetTitle(sum and sum.total and ("레시피 %d/%d · 숙련도 %s 때 색"):format(sum.learnedN or 0, sum.total, tostring(sum.rank or "?"))
     or "레시피")
   local items, selIt = {}, nil
+  local lastGrp
   for _, e in ipairs(list) do
+    if pg.sort == "rec" and e.grp ~= lastGrp then
+      lastGrp = e.grp
+      items[#items + 1] = { key = "h" .. e.grp, head = GROUP_KO[e.grp] }
+    end
     local sub = ns.ReagentText and ns.ReagentText(e.reagents) or ""
     if e.qmax and e.qmax > 1 then
       sub = (e.qmin == e.qmax and ("×" .. e.qmax) or (e.qmin .. "~" .. e.qmax .. "개")) .. " 만듦 · " .. sub
@@ -218,22 +418,22 @@ function KP.RecDraw(pg, keepOff)
     local right = e.gray and ("회색 " .. e.gray) or nil
     if right and e.ups and e.ups > 1 then right = right .. " · +" .. e.ups end
     local pill
-    if not e.learned and ns.StateBadge then
-      local bt, bc = ns.StateBadge(ns.Know and ns.Know.State(e.id) or "none", e.id)
-      pill = { bt, bc }
-    end
+    if not e.learned then pill = KP.TrustPill(ns.Know and ns.Know.State(e.id) or "none", e.id) end
+    local cnow = e.learned and e.color or ColorNow(e, rank)
     local it = { key = e.id, e = e, title = e.learned and e.name or (e.name .. " (안 배움)"), sub = sub, right = right, pill = pill,
-      color = e.learned and DiffCol(e.color) or nil, dim = not e.learned }
+      color = e.learned and DiffCol(e.color) or nil, dot = (not e.learned) and DiffCol(cnow) or nil, dim = not e.learned }
     items[#items + 1] = it
     if it.key == pg.sel then selIt = it end
   end
   pg.P.list:SetEmpty(not sum and "아직 레시피 기록이 없습니다. 이 전문기술 창을 한 번 열어 주세요(채집 전문기술은 제작 창이 없습니다)."
     or "이 조건에 맞는 레시피가 없습니다.")
-  selIt = selIt or items[1]
+  if not selIt then for _, it in ipairs(items) do if it.e then selIt = it break end end end
   pg.sel = selIt and selIt.key or nil
   pg.P.list.sel = pg.sel
   pg.P.list:SetItems(items, keepOff)
-  pg.count = #items
+  local n = 0
+  for _, it in ipairs(items) do if it.e then n = n + 1 end end
+  pg.count = n
   if not selIt then
     pg.P.detail:ShowItem({ empty = "레시피를 고르면 획득 정보와 재료가 나옵니다." })
     return
@@ -267,11 +467,15 @@ function KP.RecDetail(pg, key, id)
   local items = SourceItems(list, T)
   local text
   if #items == 0 then
-    text = learned and "이미 배운 레시피입니다." or (ns.Trainer and ns.Trainer.SourceText(id, key) or "획득처 정보가 없습니다.")
+    text = learned and "이미 배운 레시피입니다." or (ns.Trainer and ns.Trainer.SourceText(id, key) or "획득처 미확인. 상급자 창·상인 창을 열거나 제작법을 얻으면 자동으로 채워집니다.")
   else
-    text = "[A] 게임에서 직접 봄 · [B] 빌드 자료(미검증). 좌표가 있는 줄을 누르면 길 안내합니다."
+    text = "[A] 게임에서 직접 봄 · [B] 자료(미검증). 좌표가 있는 줄을 누르면 길 안내합니다."
   end
-  pg.P.detail:ShowItem({ title = r.name or ("레시피 #" .. id), sub = learned and "배운 레시피" or "안 배운 레시피", kv = kv, text = text,
+  local badges = { learned and { "배움", T.accent } or { "안 배움", T.muted } }
+  if not learned then badges[#badges + 1] = KP.TrustPill(k.state, id) end
+  local la, sure = LearnAtOf(id)
+  local sub = learned and "배운 레시피" or ("안 배운 레시피" .. (la and (" · 숙련도 %d부터%s"):format(la, sure and "" or "(자료)") or ""))
+  pg.P.detail:ShowItem({ title = r.name or ("레시피 #" .. id), sub = sub, badges = badges, kv = kv, text = text,
     input = { label = "내 메모 (Enter로 저장, 이 컴퓨터에만)", text = note and note.text or "", hint = "예: 은행 옆 상인이 팖",
       onCommit = function(t) Safe("메모 저장", K.SetNote, id, t) Redraw(pg) end },
     list = #items > 0 and items or nil, listTitle = ("획득처 %d"):format(#items), onPick = GoStop,
@@ -297,6 +501,8 @@ local function PlanBuild(parent, pg)
     Dirty()
     pg.draw(pg)
   end)
+  -- (0.26.0) 목표는 주 단추로도: 누르면 목표 줄을 골라 오른쪽에 입력칸·빠른 목표
+  pg.P.toolbar:SetPrimary("목표 바꾸기", function() pg.sel = "goal" pg.draw(pg, true) end, 100)
 end
 
 local function SetGoal(pg, key, v)
@@ -379,7 +585,7 @@ function KP.PlanDraw(pg, keepOff)
     st:Set(3, "예상 횟수", "-", "", T.muted)
   end
   if cmp then
-    st:Set(4, "재료", cmp.shortN > 0 and ("부족 " .. cmp.shortN .. "종") or "충분", "충분 " .. cmp.enoughN .. "종 · [수급]",
+    st:Set(4, "재료", cmp.shortN > 0 and ("부족 " .. cmp.shortN .. "종") or "충분", "충분 " .. cmp.enoughN .. "종 · [재료]",
       cmp.shortN > 0 and T.warning or T.success)
   else
     st:Set(4, "재료", "-", "", T.muted)
@@ -504,13 +710,13 @@ function KP.PlanDraw(pg, keepOff)
   end
   local btns = {}
   if stop then btns[#btns + 1] = { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 } end
-  btns[#btns + 1] = { "수급 보기", stop and "secondary" or "primary", function() KP.Go("supply", key) end, 96 }
+  btns[#btns + 1] = { "재료 보기", stop and "secondary" or "primary", function() KP.Go("supply", key) end, 96 }
   pg.P.detail:ShowItem({ title = s.name or "?", sub = ("%d단계 · %s"):format(selIt.i, s.learned and "배움" or "안 배움"), kv = kv,
     text = #text > 0 and table.concat(text, "\n") or nil, list = #mats > 0 and mats or nil, listTitle = ("재료 %d종 (누르면 획득처)"):format(#mats),
     onPick = function(it) KP.Go("source", { key = key, id = it.id }) end, buttons = btns })
 end
 
--- 수급 ---------------------------------------------------------------------------------------
+-- 재료 (0.26.0, 예전 "수급") ---------------------------------------------------------------------------------------
 local SUP_TABS = { { "mats", "재료" }, { "trip", "동선" }, { "check", "체크" } }
 
 local function SupBuild(parent, pg)
@@ -653,10 +859,32 @@ function KP.SupDraw(pg, keepOff)
     local from = {}
     if av.rs then from[#from + 1] = "ReagentSource" end
     if av.la then from[#from + 1] = "LootAssist" end
+    -- (0.27.0, 4단계) 재료 획득처 연결: [가까운 곳 길 안내](주) · [획득처 크게 보기](F12와 같은 페이지). 꺼짐·없음이면 안내 글
+    local rsState = KP.RSState()
+    local btns, note = {}, nil
+    if rsState == "on" then
+      local has = false
+      for _, it in ipairs(list) do if it.stop then has = true break end end
+      if has then
+        btns[#btns + 1] = { "가까운 곳 길 안내", "primary", function()
+          -- 재료 획득처가 못 하면(위치 없음 등) 이 목록의 첫 좌표 줄로 안내
+          if not ns.Sources.RSGuide(id) then
+            for _, it in ipairs(list) do if it.stop then GoStop(it) break end end
+          end
+        end, 120 }
+      end
+      local k = ns.Sources.RSKey()
+      btns[#btns + 1] = { "획득처 크게 보기", #btns == 0 and "primary" or "secondary", function() ns.Sources.RSOpen(id) end, 120 }
+      if k then note = ("재료 줄에 마우스를 올리고 %s를 눌러도 같은 화면입니다."):format(k) end
+    elseif rsState == "off" then
+      note = "재료 획득처 모듈이 꺼져 있어 일부 획득처를 보여 줄 수 없습니다. (설정 › 모듈)"
+    end
     pg.P.detail:ShowItem({ title = selIt.title, sub = "재료 획득처", kv = kv,
+      badges = { (e.short or 0) > 0 and { "부족 " .. e.short, T.danger } or { "충분", T.success } },
       text = (#list == 0 and ((ns.Sources and ns.Sources.Best(id) or "획득처 정보가 없습니다.") .. "\n") or "")
-        .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음") .. (#list > 0 and " · 좌표 줄을 누르면 길 안내" or ""),
-      list = #list > 0 and list or nil, listTitle = ("획득처 %d"):format(#list), onPick = GoStop })
+        .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음") .. (#list > 0 and " · 좌표 줄을 누르면 길 안내" or "")
+        .. (note and ("\n" .. note) or ""),
+      list = #list > 0 and list or nil, listTitle = ("획득처 %d"):format(#list), onPick = GoStop, buttons = btns })
   elseif pg.tab == "trip" then
     local e = selIt.e
     local kv = { { "장소", e.place or "-" } }
@@ -711,13 +939,13 @@ function KP.Go(name, arg)
 end
 
 if KP.Active() then
-  Register("home", "현황", 10, HomeBuild, KP.HomeDraw)
+  Register("home", "추천", 10, HomeBuild, KP.HomeDraw)
   Register("recipes", "레시피", 20, function(parent, pg)
     RecBuild(parent, pg)
     if KP.wantRecipe then pg.sel = KP.wantRecipe KP.wantRecipe = nil end
   end, KP.RecDraw)
   Register("plan", "계획", 30, PlanBuild, KP.PlanDraw)
-  Register("supply", "수급", 40, SupBuild, KP.SupDraw)
+  Register("supply", "재료", 40, SupBuild, KP.SupDraw)
   -- 자료가 바뀌면(스캔·체크·계획) 표시만 해 두고 보일 때 다시 그림
   ns.listeners = ns.listeners or {}
   ns.listeners[#ns.listeners + 1] = function() Dirty() end

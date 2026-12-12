@@ -2,7 +2,7 @@
 --   사용자(2026-12-11): 기준 화면은 홈-요약 · 모험-파티 · 설정-모듈. 글을 흩뿌리지 말고 카드로 정돈.
 --   디자인을 바꿀 때는 이 파일만 고칩니다. 페이지 파일은 "무엇을 보여 줄지(자료)"만 갖습니다.
 -- 틀 3가지
---   Kit.Dashboard(parent, opts)   숫자 칸 줄 + 가운데 내용 + (선택) 오른쪽 정보 레일        (홈 › 요약)
+--   Kit.Dashboard(parent, opts)   (선택) 도구줄 + 숫자 칸 줄 + 가운데 내용 + (선택) 오른쪽 정보 레일 (홈 › 요약)
 --   Kit.ListDetail(parent, opts)  (선택) 도구줄 + (선택) 숫자 칸 줄 + 목록 카드 + 상세 카드  (모험 › 파티)
 --   Kit.Settings(parent, opts)    묶음 제목 + 설정 줄 카드(제목·설명 / 선택 단추)            (설정 › 모듈·화면)
 -- 부품
@@ -406,7 +406,8 @@ function K.Detail(parent)
   -- d = { title, sub, kv = { { 라벨, 값, 색 }, ... }, text = "설명", buttons = { { 글, kind, fn, 폭 }, ... }, empty = "빈 글",
   --       list = { 목록 줄(Kit.List item), ... }, listTitle = "작은 제목", onPick = function(item) 목록 줄을 눌렀을 때,
 --       onEnter = function(row, item) / onLeave = function(row) 목록 줄 툴팁, listKeepOff = true(다시 그려도 넘긴 자리 유지),
---       input = { label, text, hint, onCommit = function(글) } (0.5.2 입력칸 한 줄, 설명 글과 목록 사이) }
+--       input = { label, text, hint, onCommit = function(글) } (0.5.2 입력칸 한 줄, 설명 글과 목록 사이)
+--       badges = { { 글, 색 }, ... } (0.5.11 제목·부제 아래 알약 줄) }
   --   list가 있으면 설명 글 아래부터 단추 줄 위까지 작은 목록(두 줄 줄)을 그립니다. 넘치면 휠
   function D.ShowItem(self, d)
     d = d or {}
@@ -418,6 +419,20 @@ function K.Detail(parent)
     self.title:SetText(d.title or "")
     self.sub:SetText(d.sub or "")
     local prev = (d.sub and self.sub) or self.title
+    -- (0.5.11) 제목 아래 알약 줄: d.badges = { { 글, 색 }, ... } (믿을 만함·가격 나이·상태 등)
+    self.badges = self.badges or {}
+    local bx = 0
+    for i, bd in ipairs(not empty and d.badges or {}) do
+      local p = self.badges[i]
+      if not p then p = s.Pill(self) self.badges[i] = p end
+      s.SetPill(p, bd[1], bd[2])
+      p:ClearAllPoints()
+      if bx == 0 then p:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -6) else p:SetPoint("LEFT", self.badges[i - 1], "RIGHT", 6, 0) end
+      p:Show()
+      bx = i
+    end
+    for i = bx + 1, #self.badges do self.badges[i]:Hide() end
+    if bx > 0 then prev = self.badges[1] end
     local n = 0
     for i, kv in ipairs(not empty and d.kv or {}) do
       n = i
@@ -721,29 +736,36 @@ end
 
 -- 틀 ------------------------------------------------------------------------------
 
--- 대시보드형: opts = { stats = n(0이면 없음), rail = true, title = 가운데 카드 제목 }
---   P.stats(StatRow) · P.main(가운데 카드 Section, 내용은 P.main.body) · P.rail(Rail)
+-- 대시보드형: opts = { toolbar = true(0.5.11), stats = n(0이면 없음), rail = true, title = 가운데 카드 제목 }
+--   P.toolbar(Toolbar, 맨 위 전체 폭) · P.stats(StatRow) · P.main(가운데 카드 Section, 내용은 P.main.body) · P.rail(Rail)
 function K.Dashboard(parent, opts)
   opts = opts or {}
   local P = { parent = parent, opts = opts }
+  if opts.toolbar then P.toolbar = K.Toolbar(parent) end
   if (opts.stats or 3) > 0 then P.stats = K.StatRow(parent, opts.stats or 3) end
   if opts.rail then P.rail = K.Rail(parent) end
   P.main = K.Section(parent, opts.title)
   function P.Layout()
     local w = W(parent)
     local rw = P.rail and (S().SIZE.rail + 14) or 0
+    local top = 0
+    if P.toolbar then
+      P.toolbar:ClearAllPoints()
+      P.toolbar:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+      P.toolbar:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+      top = K.TOOL_H + K.GAP
+    end
     if P.rail then
       P.rail:ClearAllPoints()
-      P.rail:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+      P.rail:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -top)
       P.rail:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     end
-    local top = 0
     if P.stats then
       P.stats:ClearAllPoints()
-      P.stats:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+      P.stats:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)
       P.stats:SetWidth(w - rw)
       P.stats:Layout()
-      top = K.STAT_H + K.GAP
+      top = top + K.STAT_H + K.GAP
     end
     P.main:ClearAllPoints()
     P.main:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -top)

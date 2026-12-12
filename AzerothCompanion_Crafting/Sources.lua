@@ -24,6 +24,44 @@ function Src.Available()
   return { rs = API("ReagentSourceAPI", 1) ~= nil, la = API("LootAssistAPI", 1) ~= nil }
 end
 
+-- (0.27.0, 4단계) 재료 획득처(ReagentSource 1.21.0+) 화면 연결
+--   Src.RSState() → "none"(없음·낮은 버전) | "off"(아제로스 비서에서 모듈 꺼 둠) | "on"
+--   Src.RSOpen(아이템) → 획득처 전체 보기(F12와 같은 페이지), Src.RSGuide(아이템) → 가장 가까운 획득처 길 안내(ok, 이름|이유)
+--   Src.RSKey() → 단축키 이름 또는 nil. 모든 호출은 함수가 있는지 확인하고 pcall
+local function RSApi(fn)
+  local a = API("ReagentSourceAPI", 1)
+  if a and type(a[fn]) == "function" then return a end
+  return nil
+end
+function Src.RSState()
+  local a = RSApi("Open")
+  if not a then return "none" end
+  if type(a.Enabled) == "function" then
+    local ok, on = pcall(a.Enabled)
+    if ok and on == false then return "off" end
+  end
+  return "on"
+end
+function Src.RSOpen(itemID)
+  local a = RSApi("Open")
+  if not a then return false end
+  local ok, r = pcall(a.Open, itemID)
+  return ok and r == true
+end
+function Src.RSGuide(itemID)
+  local a = RSApi("Guide")
+  if not a then return false, "없음" end
+  local ok, r, why = pcall(a.Guide, itemID)
+  if not ok then return false, "오류" end
+  return r == true, why
+end
+function Src.RSKey()
+  local a = RSApi("KeyName")
+  if not a then return nil end
+  local ok, k = pcall(a.KeyName)
+  return ok and Str(k) or nil
+end
+
 local KIND_ORDER = { vendor = 1, etc = 2, drop = 3, boss = 4 }
 Src.KIND_KO = { vendor = "구매", drop = "드랍", etc = "기타", boss = "던전 보스" }
 

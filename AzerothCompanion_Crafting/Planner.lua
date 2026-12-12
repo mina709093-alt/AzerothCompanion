@@ -53,6 +53,38 @@ function PL.Plan(key)
   return plan, why
 end
 
+-- (0.26.0) 목표가 없을 때 쓰는 자동 목표: 지금 최대 숙련도(아직 못 채웠으면) 또는 다음 숙련 단계 끝.
+--   저장하지 않습니다([추천] 화면용). → 숫자 또는 nil
+function PL.AutoTarget(key)
+  local prof = ns.Char().profs[key]
+  if type(prof) ~= "table" then return nil end
+  local rank, max = Num(prof.rank) or 0, Num(prof.max)
+  local t
+  if max and rank < max then t = max else t = (PL.TierAfter(max or rank) or {}).cap end
+  if not t or t <= rank then return nil end
+  return math.min(t, P.MAX_TARGET or t)
+end
+
+-- (0.26.0) [추천] 화면 계획: 저장한 목표가 있으면 그 계획, 없으면 자동 목표(기본 방법)로 만든 계획(보관본).
+--   → plan, why, auto(true면 자동 목표), target
+function PL.NowPlan(key)
+  local g = P.GetGoal(key)
+  if g then
+    local plan, why = PL.Plan(key)
+    return plan, why, false, g.target
+  end
+  local t = PL.AutoTarget(key)
+  if not t then return nil, "올릴 숙련도가 없습니다", true, nil end
+  local mode = P.DefaultMode and P.DefaultMode() or "crafts"
+  local ag = { target = t, mode = mode }
+  local sig = "auto|" .. Sig(key, ag)
+  local c = cache["auto:" .. tostring(key)]
+  if c and c.sig == sig then return c.plan, c.why, true, t end
+  local plan, why = P.Build(key, t, mode)
+  cache["auto:" .. tostring(key)] = { sig = sig, plan = plan, why = why }
+  return plan, why, true, t
+end
+
 function PL.Forget() cache = {} end
 
 -- 단계마다 재료와 지금 가능 횟수 ---------------------------------------------------------
