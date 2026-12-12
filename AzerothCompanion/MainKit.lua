@@ -306,6 +306,13 @@ function K.List(parent, opts)
   L:SetScript("OnMouseWheel", function(self, d) self:Scroll(d) end)
   function L.Fit(self)
     local h = H(self) - 16 -- 아래 "넘기기" 글 자리
+    -- (0.5.10) 위 글이 길어 목록 자리의 위가 아래보다 내려가면(뒤집힌 자리) 줄을 그리지 않음.
+    --   예전에는 높이를 절댓값으로 보고 줄을 그려 카드 밖·창 밖으로 넘쳤음(제작 계획 단계 상세, 2026-12-12)
+    local t, b = self.GetTop and self:GetTop(), self.GetBottom and self:GetBottom()
+    if t and b and t ~= b then -- 같으면 아직 자리가 안 잡힌 것(높이 0) → 예전 방식
+      if t - b < self.rowH then return 0 end
+      h = t - b - 16
+    end
     return math.max(1, math.floor((h + 4) / self.rowH))
   end
   function L.Scroll(self, d)
@@ -344,7 +351,8 @@ function K.List(parent, opts)
     end
     for i = shown + 1, #self.rows do self.rows[i].item = nil self.rows[i]:Hide() end
     self.empty:SetShown(n == 0)
-    self.more:SetText(n > fit and string.format("%d~%d / %d · 휠로 넘기기", self.off + 1, self.off + shown, n) or "")
+    if fit == 0 and n > 0 then self.more:SetText(string.format("%d개 · 자리가 좁아 숨김", n))
+    else self.more:SetText(n > fit and string.format("%d~%d / %d · 휠로 넘기기", self.off + 1, self.off + shown, n) or "") end
     self.shown = shown
     return shown
   end
@@ -359,6 +367,7 @@ function K.Detail(parent)
   local T = s.T
   local D = CreateFrame("Frame", nil, parent)
   D:SetAllPoints(parent)
+  pcall(D.SetClipsChildren, D, true) -- (0.5.10) 상세 내용이 카드 밖으로 나가지 않게 자름
   D.title = s.Text(D, true, s.TYPE.titleM, T.text)
   D.title:SetPoint("TOPLEFT", D, "TOPLEFT", 0, 0)
   D.title:SetPoint("RIGHT", D, "RIGHT", 0, 0)

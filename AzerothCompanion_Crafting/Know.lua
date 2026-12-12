@@ -12,6 +12,8 @@
 --           | "unverified"(Forever 획득 경로 미검증) | "none"(자료 없음),
 --     grade = "A" | "B" | nil, kind = 대표 유형, items = { 제작법 아이템 }, worldN = 월드 드랍 몬스터 수,
 --     sources = { { kind, grade, name, sub, npc, quest, uiMap, x, y(0~100), zone, faction, enemy, level } } }
+--   (0.24.0) 빌드 자료 Data/CraftData.lua의 sources(레시피 번호로 바로 맞춤: 상급자·비용·배우는 숙련, 자동 습득, 상인·값,
+--     드랍·확률, 퀘스트, 상자·오브젝트)도 외부 자료(B) 줄로 씁니다. 그래서 상급자 레시피가 "상급자 추정"·"미검증"으로 남지 않습니다.
 --   유형(kind)과 PART 2-2 번호: trainer 1, vendor 2, drop 4, world 4(여러 몬스터), object 5, quest 6, unknown 13
 local _, ns = ...
 if not ns.AC then return end
@@ -257,8 +259,85 @@ end
 
 local function CQuestRow(quest, mine)
   local d = Data()
-  if d then return QuestRow(quest, mine) end
-  return { kind = "quest", grade = "B", quest = quest, name = "퀘스트 " .. quest }
+  if d and T(d.quest, quest) then return QuestRow(quest, mine) end
+  local en = T(ns.CraftData, "quest") and ns.CraftData.quest[quest]
+  return { kind = "quest", grade = "B", quest = quest, name = type(en) == "string" and en or ("퀘스트 " .. quest) }
+end
+
+-- (0.24.0) 빌드 자료(CraftData) 획득처 ----------------------------------------------------
+K.CD_TRAINER_MAX = 4 -- 상급자 줄은 가까운(같은 지도) 것부터 이만큼만
+
+local function CDSources(id)
+  local s = T(T(ns.CraftData, "sources"), id)
+  if not s then return nil end
+  if s.a == true or T(s, "t") or T(s, "v") or T(s, "d") or T(s, "q") or T(s, "o") then return s end
+  return nil
+end
+K.CDSources = CDSources
+
+local function HereMap()
+  local CM = rawget(_G, "C_Map")
+  if not (CM and CM.GetBestMapForUnit) then return nil end
+  local ok, m = pcall(CM.GetBestMapForUnit, "player")
+  return ok and Num(m) or nil
+end
+
+-- out.sources에 CraftData 줄을 더함(같은 종류·같은 NPC가 이미 있으면 뺌) → 더한 줄 수
+local function AddCraftData(out, id, mine)
+  local s = CDSources(id)
+  if not s then return 0 end
+  local have = {}
+  for _, r in ipairs(out.sources) do have[r.kind .. ":" .. tostring(r.npc or r.quest or r.name)] = true end
+  local n = 0
+  local function Add(row)
+    local key = row.kind .. ":" .. tostring(row.npc or row.quest or row.name)
+    if have[key] then return end
+    have[key] = true
+    row.data = true
+    out.sources[#out.sources + 1] = row
+    n = n + 1
+  end
+  if s.a == true then Add({ kind = "trainer", grade = "B", name = "전문기술을 배우면 자동", auto = true }) end
+  -- 상급자: 다른 진영은 빼고, 지금 지도 → 좌표 있는 것 순으로 K.CD_TRAINER_MAX개
+  local tr, here = {}, HereMap()
+  for _, t in ipairs(T(s, "t") or {}) do
+    if type(t) == "table" and Num(t[1]) then
+      local row = CNpcRow("trainer", t[1], mine)
+      if not row.enemy then
+        row.cost, row.skill = Num(t[2]), Num(t[3])
+        tr[#tr + 1] = row
+      end
+    end
+  end
+  for i, r in ipairs(tr) do r.i = i end
+  table.sort(tr, function(a, b)
+    local ha, hb = (here and a.uiMap == here) and 1 or 0, (here and b.uiMap == here) and 1 or 0
+    if ha ~= hb then return ha > hb end
+    if (a.x and 1 or 0) ~= (b.x and 1 or 0) then return a.x ~= nil end
+    return a.i < b.i
+  end)
+  for i = 1, math.min(#tr, K.CD_TRAINER_MAX) do tr[i].i = nil Add(tr[i]) end
+  if #tr > K.CD_TRAINER_MAX then out.moreTrainers = #tr - K.CD_TRAINER_MAX end
+  for _, v in ipairs(T(s, "v") or {}) do
+    if type(v) == "table" and Num(v[1]) then
+      local row = CNpcRow("vendor", v[1], mine)
+      row.cost, row.limited = Num(v[2]), Num(v[3]) and v[3] > 0 or nil
+      Add(row)
+    end
+  end
+  for _, q in ipairs(T(s, "q") or {}) do if Num(q) then Add(CQuestRow(q, mine)) end end
+  for _, o in ipairs(T(s, "o") or {}) do
+    if type(o) == "string" then Add({ kind = "object", grade = "B", name = o }) end
+  end
+  for _, dd in ipairs(T(s, "d") or {}) do
+    if type(dd) == "table" and Num(dd[1]) then
+      local row = CNpcRow("drop", dd[1], mine)
+      local c = Num(dd[2])
+      if c and c > 0 then row.chance = c * 100 end
+      Add(row)
+    end
+  end
+  return n
 end
 
 -- 원재료 목록 → { { kind, npc|quest, from = "own"|"merged"|"shared", n, rx, skill, level, cost, hint } }
@@ -410,6 +489,8 @@ function K.For(recipeID)
   end
   -- (0.19.0) 직접 모은 드랍·퀘스트 보상(A), 취합 자료·친구에게 받은 것(B)
   local seenFound = AddCommunity(out, id, r, items, mine)
+  -- (0.24.0) 빌드 자료 CraftData의 획득처(B)
+  out.dataN = AddCraftData(out, id, mine)
   for _, s in ipairs(out.sources) do if s.grade == "B" then anyExternal = true end end
 
   -- (고도화 4단계) 상인 창에서 직접 본 제작법 판매(A). 같은 NPC가 외부 자료에도 있으면 외부 자료 줄은 뺌
@@ -449,7 +530,7 @@ function K.For(recipeID)
   if #trainers > 0 or #seenVendors > 0 or seenFound > 0 then
     out.state, out.grade = "confirmed", "A"
   elseif anyExternal then
-    out.state, out.grade = candidate and "partial" or "external", "B"
+    out.state, out.grade = (candidate and (out.dataN or 0) == 0) and "partial" or "external", "B"
   elseif #items > 0 then
     out.state = "research"
   elseif not d then
@@ -479,10 +560,15 @@ function K.State(recipeID)
     if e.from == "own" then return "confirmed" end
     comm = true
   end
-  if not d then return comm and "external" or "none" end
-  for _, rid in ipairs(items) do
-    if HasSource(d.items[rid]) then return candidate and "partial" or "external" end
+  if comm or CDSources(id) then
+    if not d then return "external" end
+  elseif not d then
+    return "none"
   end
+  for _, rid in ipairs(items) do
+    if HasSource(d.items[rid]) then return (candidate and not CDSources(id)) and "partial" or "external" end
+  end
+  if CDSources(id) then return "external" end
   if comm then return candidate and "partial" or "external" end
   if #items > 0 then return "research" end
   if id < K.CLASSIC_MAX and not K.UNVERIFIED_CAT[r.cat or -1] then return "trainerGuess" end
@@ -500,7 +586,10 @@ K.Where = Where
 -- 획득처 한 줄: "제작법 판매 · 이름(지역 x, y)" (적 진영이면 뒤에 표시)
 function K.SourceLine(s)
   if s.kind == "world" then return K.KIND_KO.world .. " · " .. s.name end
+  if s.auto then return K.KIND_KO.trainer .. " · " .. s.name end
   local what = (K.KIND_KO[s.kind] or "?") .. " · " .. (s.name or "?")
+  if s.chance then what = what .. string.format(s.chance % 1 == 0 and " %d%%" or " %.1f%%", s.chance) end
+  if s.skill and s.kind == "trainer" then what = what .. " · 숙련도 " .. s.skill end
   if s.kind == "quest" and s.giver then what = what .. "(" .. s.giver .. ")" end
   local line = what .. " · " .. Where(s)
   if s.enemy then line = line .. " · 다른 진영" end
@@ -586,6 +675,10 @@ function K.Trainers(profKey, recipeID)
   local word = pname:sub(1, 6) -- 한글 두 글자(UTF-8 3바이트씩)
   local r = ns.db and ns.db.recipes and ns.db.recipes[Num(recipeID) or -1]
   local learnAt = ns.Trainer and ns.Trainer.LearnAt(recipeID)
+  if not learnAt and ns.Plan and ns.Plan.Static then
+    local st = ns.Plan.Static(recipeID)
+    learnAt = st and st.learn -- (0.24.0) 빌드 자료의 배우는 숙련도
+  end
   local need = K.NeedTier(learnAt, type(r) == "table" and r.gray or nil)
   local mine, here = MyFaction(), MyMap()
   for id, t in pairs(d.trainer) do

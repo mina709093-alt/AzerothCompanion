@@ -4,7 +4,7 @@
 ## Notes: AZEROTH AI COMPANION core: shared services (route, character records, item tags) for the SangsuPack addons
 ## Notes-koKR: 상수팩 애드온이 같이 쓰는 기반(길 안내, 캐릭터 기록, 아이템 용도 표시)입니다. /비서
 ## Author: 상수
-## Version: 0.5.9
+## Version: 0.5.10
 ## Category: 상수팩
 ## OptionalDeps: ShortestPathForever, LootAssist, KQuestGuide
 ## SavedVariables: AzerothCompanionDB, SangsuPackDB

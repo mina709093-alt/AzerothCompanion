@@ -50,7 +50,7 @@ function API.Plan(key)
     if not plan then return nil end
     local out = { steps = {}, mats = {}, crafts = plan.crafts, needTrainer = plan.needTrainer, done = plan.done }
     for i, s in ipairs(plan.steps or {}) do
-      out.steps[i] = { id = s.id, name = s.name, learned = s.learned, learnKnown = s.learnKnown, from = s.from, to = s.to,
+      out.steps[i] = { id = s.id, name = s.name, learned = s.learned, learnKnown = s.learnKnown, learnSrc = s.learnSrc, learnBorrowed = s.learnBorrowed, from = s.from, to = s.to,
         crafts = s.crafts, color = s.color }
     end
     for i, m in ipairs(plan.mats or {}) do out.mats[i] = { id = m.id, name = m.name, n = m.n } end
@@ -144,7 +144,7 @@ function API.Recipe(recipeID)
 end
 
 -- (0.17.0) 결과물로 레시피 찾기 ---------------------------------------------------------
--- 자료: 게임에서 본 레시피 기록 db.recipes(신뢰도 A) + ForeverRecipes 빌드 자료 Data/CraftData.lua(신뢰도 B)
+-- 자료: 게임에서 본 레시피 기록 db.recipes(신뢰도 A) + 공개 빌드 자료 Data/CraftData.lua(LibProfessionDB MIT 등, 신뢰도 B)
 --   CraftItems()       → { [결과물 번호] = 레시피 수 } (BiS 후보 목록용)
 --   ForItem(결과물)    → { { id, name, prof(skillLine), profName, learned, learn(배우는 숙련, 모르면 nil),
 --                          reagents = { {id, n} } 또는 nil(자료에 없음), teach(도안 아이템), grade = "A"|"B",

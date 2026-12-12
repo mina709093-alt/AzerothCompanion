@@ -20,7 +20,9 @@
 | 데이터 | 가져온 곳 | 조건 | 들어 있는 파일 | 확인 방법 |
 |---|---|---|---|---|
 | 제작법 아이템의 판매 NPC·드랍 몬스터·오브젝트·퀘스트 보상, NPC 이름·부제·위치, 전문기술 상급자 위치 | [QuestieDB](https://github.com/Questie/QuestieDB) 1.1.7 Forever 자료(koKR 이름 포함) | GPLv3 | `Data/RecipeSources.lua` | 게임에서 직접 본 것이 아니므로 화면에 "외부 자료(Forever 미검증)"로 표시합니다. 레시피 연결은 이름 맞춤이라 같은 이름이 있으면 "후보"로 표시합니다 |
-| 레시피별 배우는 숙련도·재료·결과물·도안 아이템, 획득처(상급자·비용, 자동 습득, 상인·값·한정 수량, 몬스터 드랍 확률 앞 5개, 상자·오브젝트, 퀘스트), RecipeSources에 없는 NPC의 영문 이름·위치 | ForeverRecipes(CurseForge 애드온) 2.11.0(작성자 Ismail) 정적 표. 그 표의 출처는 WoW Forever 클라이언트 빌드 1.60.1.70938과 [CMaNGOS Classic DB](https://github.com/cmangos/classic-db)(원 Zero Project·MaNGOS Foundation 기여자) | GPLv3 | `Data/CraftData.lua` | 빌드 자료(신뢰도 B). 게임에서 직접 본 레시피 기록이 있으면 그것을 먼저 씁니다. 자료에 없는 숙련도·재료·획득처는 채우지 않고 "자료에 없음"으로 둡니다 |
+| 레시피별 배우는 숙련도·재료·결과물·도안 아이템·노랑/초록/회색, 자동 습득, 미구현 레시피 제외, 획득처(상급자·상인·퀘스트·상자·드랍 NPC 번호, Forever 상인 값) | [LibProfessionDB](https://www.curseforge.com/wow/addons/libprofessiondb) 1.10.1 (Pimptasty) Forever 자료, 클라이언트 빌드 1.60.1.70938. 획득처 일부는 TrinityCore·AzerothCore 세계 자료, Forever 값이 없으면 Vanilla 값 차용(표시함) | MIT (전문: `LICENSE_LibProfessionDB.txt`) | `Data/CraftData.lua` | 빌드 자료(신뢰도 B). 게임에서 직접 본 기록이 먼저입니다. 상급자 수업료는 자료에 없음 |
+| 도안 아이템 몬스터 드랍 확률, 도안 아이템 상점 값·한정 수량 | [CMaNGOS Classic DB](https://github.com/cmangos/classic-db) (creature_loot_template, item_template, npc_vendor) | GPLv3 | `Data/CraftData.lua` | 빌드 자료(신뢰도 B) |
+| RecipeSources에 없는 NPC의 이름(한글)·진영·위치, 퀘스트·상자 이름 | [QuestieDB](https://github.com/Questie/QuestieDB) Forever 자료 | GPLv3 | `Data/CraftData.lua` | 빌드 자료(신뢰도 B) |
 | 전문기술·레시피·재료·숙련도 | 게임(`C_TradeSkillUI`) | - | 저장 자료 | 전문기술 창을 열 때 읽습니다 |
 | 상급자가 가르치는 항목·숙련도·비용·위치 | 게임(상급자 창) | - | 저장 자료 | 직접 연 상급자 창 기록(가장 믿을 수 있는 정보) |
 | 부족 재료 획득처 (실시간) | 설치된 ReagentSource(`ReagentSourceAPI`)·LootAssist(`LootAssistAPI`)를 읽기만 함 | 각 애드온 조건 | 없음 | 각 애드온의 출처 표 참고 |

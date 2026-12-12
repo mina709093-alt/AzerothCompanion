@@ -106,13 +106,13 @@ local function Build(f)
 
   p.modes = {}
   for i, m in ipairs(P.MODES) do
-    local b = Btn(p, 80, P.MODE_KO[m], function(self)
+    local b = Btn(p, 60, P.MODE_SHORT[m] or P.MODE_KO[m], function(self)
       Safe("방법 바꾸기", P.SetMode, p.key, self.mode)
       p.offset = 0
       UI.Refresh()
     end)
     b.mode = m
-    b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 84, -44)
+    b:SetPoint("TOPLEFT", p, "TOPLEFT", 12 + (i - 1) * 62, -44) -- (0.25.0) 방법 4개 + 오른쪽 탭 3개가 겹치지 않게
     p.modes[i] = b
   end
   p.tabs = {}
@@ -370,8 +370,7 @@ local function Refresh(p, key)
           r.sub:SetText((r.stop and "먼저 배우기(클릭: 길 안내) · " or "먼저 배우기 · ") .. TR.SourceText(e.id, key))
         else
           local src = TR and (" · " .. TR.SourceText(e.id, key)) or ""
-          r.sub:SetText(string.format("먼저 배워야 함 · 배우는 숙련도 미확인(약 %d 이상으로 추정)%s · %s", e.learnAt or 1,
-            src, MatsText(e.mats, e.crafts)))
+          r.sub:SetText(string.format("먼저 배워야 함 · %s%s · %s", P.LearnText(e), src, MatsText(e.mats, e.crafts)))
         end
       end
       r:Show()

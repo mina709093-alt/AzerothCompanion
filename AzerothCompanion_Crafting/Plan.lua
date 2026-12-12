@@ -4,6 +4,10 @@
 --     · 기본: 노랑 = 회색 - P.GAP, 초록 = 노랑과 회색의 가운데 (고전 레시피 대부분이 이 모양)
 --     · 배운 레시피는 전문기술 창에서 본 색(그때 숙련도)과 맞도록 노랑 추정을 고칩니다.
 --     · 오를 확률: 노랑 전 100%, 노랑~회색은 (회색 - 숙련도) / (회색 - 노랑), 회색부터 0
+--   (0.24.0) 빌드 자료(Data/CraftData.lua)에 레시피의 노랑·초록·회색과 배우는 숙련도가 있으면 그것을 먼저 씁니다.
+--     · 노랑: 자료의 (회색 - 노랑) 간격을 게임 회색에 그대로 적용(게임 회색과 자료 회색이 다르면 간격만 씀). 창에서 본 색으로는 계속 고칩니다.
+--     · 배우는 숙련도: 본 상급자 기록 > 자료 > 추정 순. 자료 값이면 learnSrc = "data"(추정 아님).
+--     · 자료로 노랑을 알면 횟수 범위의 위쪽 끝(P.UNSURE)을 넓히지 않습니다.
 --   계획은 저장하지 않고 볼 때마다 다시 계산합니다(목표·숙련도·레시피가 바뀌면 자동으로 새 계획).
 --   저장: chars[키].goals[전문기술 키] = { target, mode, start, at }
 local _, ns = ...
@@ -21,14 +25,20 @@ P.SKIP_UNVERIFIED = true -- (고도화 3단계) Know.lua가 "Forever 미검증"�
 P.UNSURE = 10 -- (고도화 6단계) 노랑 경계 추정이 이만큼 낮을 수 있다고 보고 횟수 위쪽 끝을 셈
 P.BANK_OLD = 3600 -- (고도화 6단계) 은행 기록이 이보다 오래되면 재료 줄에 "(기록)"
 
-P.MODES = { "crafts", "mats", "have" }
-P.MODE_KO = { crafts = "횟수 최소", mats = "재료 최소", have = "보유 재료 활용" }
+P.MODES = { "crafts", "mats", "have", "gold" }
+P.MODE_KO = { gold = "골드 최소", crafts = "횟수 최소", mats = "재료 최소", have = "보유 재료 활용" }
+P.MODE_SHORT = { gold = "골드", crafts = "횟수", mats = "재료", have = "보유" } -- 좁은 예전 창 단추용
 
--- 노랑 경계 추정. obsColor = 창에서 본 색(0~3), obsRank = 그때 숙련도
-function P.Yellow(gray, obsColor, obsRank)
+-- (0.25.0) 새 목표의 기본 방법: 가격(Auctionator)이 있으면 골드 최소, 없으면 횟수 최소
+function P.DefaultMode()
+  return (ns.Price and ns.Price.Available and ns.Price.Available()) and "gold" or "crafts"
+end
+
+-- 노랑 경계 추정. obsColor = 창에서 본 색(0~3), obsRank = 그때 숙련도, base = 시작값(없으면 회색 - P.GAP)
+function P.Yellow(gray, obsColor, obsRank, base)
   gray = Num(gray)
   if not gray then return nil end
-  local y = gray - P.GAP
+  local y = Num(base) or (gray - P.GAP)
   obsColor, obsRank = Num(obsColor), Num(obsRank)
   if obsColor and obsRank then
     if obsColor == 0 then
@@ -59,6 +69,33 @@ function P.Color(gray, yellow, s)
   if s < yellow then return 0 end
   if s < (yellow + gray) / 2 then return 1 end
   return 2
+end
+
+-- (0.24.0) 빌드 자료의 레시피 숫자: { learn(배우는 숙련 또는 nil), yellow, green, gray } 또는 nil
+function P.Static(id)
+  local CD = ns.CraftData
+  local r = type(CD) == "table" and type(CD.recipes) == "table" and CD.recipes[Num(id) or -1]
+  if type(r) ~= "table" then return nil end
+  -- (0.24.1) 8번째 칸 1 = 배우는 숙련을 Vanilla 자료에서 빌림(Forever 값 아님) → 자료 값으로 쓰되 "추정"으로 보임
+  local out = { learn = Num(r[2]), borrowed = r[8] == 1 or nil }
+  local c = r[7]
+  if type(c) == "table" then
+    local y, g, gr = Num(c[1]), Num(c[2]), Num(c[3])
+    if y and gr and gr > y then out.yellow, out.green, out.gray = y, g, gr end
+  end
+  if not out.learn and not out.gray then return nil end
+  return out
+end
+
+-- (0.24.0) 배우는 숙련도 글: 자료·상급자 값이면 "배우는 숙련도 N", 추정이면 "배우는 숙련도 약 N 이상 추정"
+--   (0.24.1) 자료 값이 Vanilla에서 빌린 것이면 "배우는 숙련도 N(자료·추정)"
+function P.LearnText(st)
+  local n = Num(type(st) == "table" and st.learnAt) or 1
+  if type(st) == "table" and (st.learnKnown or st.learnSrc == "data") then
+    local tag = st.learnSrc == "data" and (st.learnBorrowed and "(자료·추정)" or "(자료)") or ""
+    return string.format("배우는 숙련도 %d%s", n, tag)
+  end
+  return string.format("배우는 숙련도 약 %d 이상 추정", n)
 end
 
 -- 안 배운 레시피의 배우는 숙련도 추정(아래쪽 어림): 노랑 - (회색 - 노랑)
@@ -107,8 +144,8 @@ function P.SetGoal(key, target, mode)
   if target <= rank then return false, "지금 숙련도(" .. rank .. ")보다 높게 정해 주세요" end
   if target > P.MAX_TARGET then return false, "최대 " .. P.MAX_TARGET .. "까지 정할 수 있습니다" end
   local old = P.GetGoal(key)
-  if mode == nil then mode = old and old.mode or "crafts" end
-  if not P.MODE_KO[mode] then mode = "crafts" end
+  if mode == nil then mode = old and old.mode or P.DefaultMode() end
+  if not P.MODE_KO[mode] then mode = P.DefaultMode() end
   local start = rank
   if old and old.target == target and Num(old.start) then start = old.start end
   Goals()[key] = { target = target, mode = mode, start = start, at = time() }
@@ -157,7 +194,10 @@ local function Candidates(key)
   for _, e in ipairs(list) do
     local gray = Num(e.gray)
     if gray and gray > 0 then
-      local y = P.Yellow(gray, e.learned and e.color or nil, obsRank)
+      -- (0.24.0) 빌드 자료의 노랑·배우는 숙련도
+      local st = P.Static(e.id)
+      local base = st and st.yellow and (gray - (st.gray - st.yellow)) or nil
+      local y = P.Yellow(gray, e.learned and e.color or nil, obsRank, base)
       local mats, matN = {}, 0
       for _, rg in ipairs(e.reagents or {}) do
         local n = Num(rg.n) or 0
@@ -167,17 +207,19 @@ local function Candidates(key)
         end
       end
       -- 5단계: 본 상급자 기록에 배우는 숙련도가 있으면 그 값(확인됨), 없으면 추정
-      local learnAt, learnKnown
+      local learnAt, learnKnown, learnSrc, learnBorrowed
       if not e.learned then
         local seen = ns.Trainer and ns.Trainer.LearnAt(e.id)
-        if seen then learnAt, learnKnown = seen, true else learnAt = P.LearnAt(gray, y) end
+        if seen then learnAt, learnKnown, learnSrc = seen, true, "seen"
+        elseif st and st.learn then learnAt, learnSrc, learnBorrowed = st.learn, "data", st.borrowed
+        else learnAt, learnSrc = P.LearnAt(gray, y), "guess" end
       end
       -- (고도화 3단계) Forever에서 얻는 방법이 확인되지 않은 안 배운 레시피는 추천하지 않음
-      local skip = not e.learned and not learnKnown and P.SKIP_UNVERIFIED and ns.Know
+      local skip = not e.learned and learnSrc ~= "seen" and P.SKIP_UNVERIFIED and ns.Know
         and ns.Know.State(e.id) == "unverified"
       if not skip then out[#out + 1] = {
         id = e.id, name = e.name, learned = e.learned, gray = gray, yellow = y,
-        learnAt = learnAt, learnKnown = learnKnown,
+        learnAt = learnAt, learnKnown = learnKnown, learnSrc = learnSrc, learnBorrowed = learnBorrowed, yellowSrc = base and "data" or "guess",
         ups = (Num(e.ups) and e.ups > 0) and e.ups or 1, mats = mats, matN = matN,
       } end
     end
@@ -193,15 +235,15 @@ P.Candidates = Candidates -- (레벨링 플래너) Planner.lua의 대체 루트�
 --   (고도화 6단계) crafts = 추정 횟수(재료 합계에 씀). craftsLo = 매번 오를 때(주황)의 횟수 = 확실한 아래 끝,
 --     craftsHi = 노랑 경계가 P.UNSURE만큼 낮을 때의 횟수. 둘이 같으면 확정 횟수로, 다르면 범위로 보여 줍니다.
 --   또는 nil, 이유
-function P.Build(key, target, mode, have)
+function P.BuildV1(key, target, mode, have)
   local prof = ns.Char().profs[key]
   if type(prof) ~= "table" then return nil, "전문기술 기록이 없습니다" end
   local from = Num(prof.rank) or 0
   target = Num(target)
   if not target then return nil, "목표가 없습니다" end
-  mode = P.MODE_KO[mode] and mode or "crafts"
+  mode = (P.MODE_KO[mode] and mode ~= "gold") and mode or "crafts" -- 예전 엔진에는 골드 방법이 없음
   have = have or P.Have
-  local plan = { key = key, from = from, to = target, max = Num(prof.max), mode = mode,
+  local plan = { key = key, from = from, to = target, max = Num(prof.max), mode = mode, engine = 1,
     steps = {}, mats = {}, learnFirst = {}, gaps = {}, crafts = 0, craftsLo = 0, craftsHi = 0 }
   if plan.max and target > plan.max then
     plan.needTrainer = true
@@ -249,7 +291,7 @@ function P.Build(key, target, mode, have)
       cur = nil
     else
       local e = 1 / (bestP * best.ups)
-      local pHi = P.Chance(best.gray, math.max(1, best.yellow - P.UNSURE), s)
+      local pHi = P.Chance(best.gray, math.max(1, best.yellow - (best.yellowSrc == "data" and 0 or P.UNSURE)), s)
       local eHi = pHi > 0 and math.max(e, 1 / (pHi * best.ups)) or e
       if cur and cur.id == best.id and cur.to == s then
         cur.to = s + 1
@@ -258,7 +300,7 @@ function P.Build(key, target, mode, have)
       else
         cur = { id = best.id, name = best.name, learned = best.learned, from = s, to = s + 1, exact = e, exactHi = eHi,
           color = P.Color(best.gray, best.yellow, s), learnAt = best.learnAt,
-          learnKnown = best.learnKnown, gray = best.gray, mats = best.mats, ups = best.ups }
+          learnKnown = best.learnKnown, learnSrc = best.learnSrc, learnBorrowed = best.learnBorrowed, gray = best.gray, mats = best.mats, ups = best.ups }
         plan.steps[#plan.steps + 1] = cur
       end
       if mode == "have" then
@@ -291,6 +333,19 @@ function P.Build(key, target, mode, have)
     return a.id < b.id
   end)
   return plan
+end
+
+-- (0.25.0) 계획 만들기 입구: 새 엔진(Engine.lua). db.engine == "v1"이면 예전 엔진.
+--   새 엔진이 오류를 내면 예전 엔진으로 만들고 plan.engineError에 남깁니다(창이 비지 않게).
+function P.Build(key, target, mode, have)
+  local E = ns.Engine
+  if not E or (ns.db and ns.db.engine == "v1") then return P.BuildV1(key, target, mode, have) end
+  local ok, plan, why = pcall(E.Build, key, target, mode, have)
+  if ok then return plan, why end
+  ns.errors = (ns.errors or 0) + 1
+  local p2, w2 = P.BuildV1(key, target, mode, have)
+  if p2 then p2.engineError = tostring(plan) end
+  return p2, w2
 end
 
 -- (고도화 6단계) 횟수 글: 아래·위 끝이 같으면 "N회", 다르면 "약 N~M회"(확률·노랑 경계가 추정이라 확정하지 않음)

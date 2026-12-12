@@ -307,6 +307,42 @@ local function SetGoal(pg, key, v)
   pg.draw(pg)
 end
 
+-- (0.25.0) 목표 상세의 키-값: 방법·진행 + 새 엔진이면 예상 비용·믿을 만함·가격 없음 안내
+local function PlanKV(g, pr, plan)
+  local P, T = ns.Plan, T_()
+  local kv = { { "방법", P.MODE_KO[g.mode] or "" } }
+  if pr then kv[#kv + 1] = { "진행", pr.done and "달성" or ("남은 %d · %d%%"):format(pr.left, pr.pct) } end
+  if type(plan) ~= "table" or plan.done then return kv end
+  if plan.fallback == "noPrice" then
+    kv[#kv + 1] = { "골드 최소", "가격 정보(Auctionator)가 없어 횟수 최소로 계산했습니다", T and T.warning }
+  end
+  local c = plan.costs
+  local Money = ns.Price and ns.Price.Money
+  if c and c.priced and Money then
+    local extra = {}
+    if c.unknownKinds > 0 then extra[#extra + 1] = ("값 모름 재료 %d종"):format(c.unknownKinds) end
+    if c.feeUnknown > 0 then extra[#extra + 1] = ("수업료 모름 %d개"):format(c.feeUnknown) end
+    kv[#kv + 1] = { "예상 비용", Money(c.total) .. (#extra > 0 and (" + " .. table.concat(extra, ", ")) or ""), T and T.gold }
+  end
+  if plan.confidence then kv[#kv + 1] = { "믿을 만함", plan.confidence.label } end
+  return kv
+end
+
+-- (0.25.0) 이유 줄: 최대 n줄. "배워야 올릴 수 있음"이 있으면 "다른 방법 없음"은 뺌(같은 말)
+function KP.ReasonLines(reasons, n)
+  local E = ns.Engine
+  local out, need = {}, false
+  for _, r in ipairs(reasons or {}) do if r.kind == "learnNeeded" then need = true end end
+  for _, r in ipairs(reasons or {}) do
+    if #out >= (n or 2) then break end
+    if not (need and r.kind == "noAlt") then
+      local line = E and E.ReasonText(r)
+      if line then out[#out + 1] = "· " .. line end
+    end
+  end
+  return out
+end
+
 function KP.PlanDraw(pg, keepOff)
   local T = T_()
   ProfPills(pg)
@@ -372,7 +408,7 @@ function KP.PlanDraw(pg, keepOff)
       elseif s.learnKnown and ns.Trainer then
         sub = "먼저 배우기 · " .. ns.Trainer.SourceText(s.id, key, true)
       else
-        sub = ("먼저 배워야 함 · 배우는 숙련도 약 %d 이상 추정"):format(s.learnAt or 1)
+        sub = "먼저 배워야 함 · " .. P.LearnText(s)
       end
       local v = views[i]
       local pill = v and #v.short > 0 and { "부족 " .. #v.short, T.danger } or (not s.learned and { "배우기", T.warning }) or nil
@@ -414,7 +450,7 @@ function KP.PlanDraw(pg, keepOff)
     end
     if g then btns[#btns + 1] = { "지우기", "ghost", function() Safe("목표 지우기", P.ClearGoal, key) pg.msg = nil Dirty() pg.draw(pg) end, 70 } end
     pg.P.detail:ShowItem({ title = g and ("목표 숙련도 %d"):format(g.target) or "목표 숙련도", sub = ProfName(key),
-      kv = g and { { "방법", P.MODE_KO[g.mode] or "" }, pr and { "진행", pr.done and "달성" or ("남은 %d · %d%%"):format(pr.left, pr.pct) } or nil } or nil,
+      kv = g and PlanKV(g, pr, plan) or nil,
       text = (pg.msg and (pg.msg .. "\n") or "") .. "숫자를 넣고 Enter. 아래 단추는 빠른 목표입니다. 배운 레시피와 안 배운 레시피로 추천 순서를 계산합니다."
         .. (#warn > 0 and ("\n주의: " .. table.concat(warn, " · ")) or ""),
       input = { label = "목표 숙련도", text = g and tostring(g.target) or "", hint = "예: 150", onCommit = function(t) SetGoal(pg, key, t) end },
@@ -423,8 +459,12 @@ function KP.PlanDraw(pg, keepOff)
   end
   -- 단계 상세 (플래너 카드와 같은 자료)
   local s, v = selIt.s, selIt.v
-  local kv = { { "구간", ("%d → %d"):format(s.from, s.to) }, { "횟수", P.CraftsText(s.craftsLo, s.crafts, s.craftsHi) } }
-  if ns.DIFF_KO and ns.DIFF_KO[s.color] then kv[#kv + 1] = { "처음 색", ns.DIFF_KO[s.color], DiffCol(s.color) } end
+  -- (0.25.0) 상세 카드가 넘치지 않게 줄을 줄임(스크린샷 2026-12-12: 재료 목록이 창 밖으로 나감)
+  --   키-값 최대 5줄(구간+처음 색, 횟수, 배우기, 가능 횟수, 예상 재료값+믿을 만함), 설명 최대 3줄(이유 2 + 대체 1).
+  --   계획 전체 주의는 목표 줄 상세에만 보여 줌.
+  local colorKo = ns.DIFF_KO and ns.DIFF_KO[s.color]
+  local kv = { { "구간", ("%d → %d"):format(s.from, s.to) .. (colorKo and (" · 처음 " .. colorKo) or "") },
+    { "횟수", P.CraftsText(s.craftsLo, s.crafts, s.craftsHi) } }
   local stop
   if not s.learned and s.learnKnown and ns.Trainer and ns.Go then
     local t = ns.Trainer.ForRecipe(s.id)[1]
@@ -432,13 +472,12 @@ function KP.PlanDraw(pg, keepOff)
     kv[#kv + 1] = { "배우는 곳", ns.Trainer.SourceText(s.id, key, true) }
   elseif not s.learned then
     local k = ns.Know and ns.Know.Text(s.id, false, true)
-    kv[#kv + 1] = { "배우기", ("숙련도 약 %d 추정%s"):format(s.learnAt or 1, k and (" · " .. k) or "") }
+    kv[#kv + 1] = { "배우기", P.LearnText(s) .. (k and (" · " .. k) or "") }
   end
   if v and #v.mats > 0 then
-    local before = selIt.i > 1 and "앞 단계 뒤 남는 재료로" or "지금 재료로"
-    kv[#kv + 1] = { "가능 횟수", bankSeen and ("%d회(은행 포함) · 가방 %d회 / 필요 %d"):format(v.canAll, v.canBags, v.need)
-      or ("%d회(가방, 은행 미확인) / 필요 %d"):format(v.canBags, v.need), v.canAll >= v.need and T.success or T.warning }
-    kv[#kv + 1] = { "기준", before }
+    local can = bankSeen and v.canAll or v.canBags
+    kv[#kv + 1] = { "가능 횟수", ("%d회 / 필요 %d · %s%s"):format(can, v.need, bankSeen and "은행 포함" or "가방만",
+      selIt.i > 1 and " · 앞 단계 뒤" or ""), can >= v.need and T.success or T.warning }
   end
   local mats = {}
   for _, m in ipairs(v and v.mats or {}) do
@@ -446,14 +485,23 @@ function KP.PlanDraw(pg, keepOff)
       sub = ("필요 %d · 가방 %d · 은행 %s"):format(m.need, m.bags, bankSeen and tostring(m.bank) or "?"),
       pill = m.short > 0 and { "부족 " .. m.short, T.danger } or { "충분", T.success } }
   end
+  -- (0.25.0) 새 엔진: 예상 골드·믿을 만함·추천 이유
+  local Money = ns.Price and ns.Price.Money
+  if plan and plan.engine == 2 and ns.Engine then
+    local parts = {}
+    if Money and plan.costs and plan.costs.priced then
+      parts[#parts + 1] = Money(s.cost or 0) .. ((s.unknownN or 0) > 0 and (" + 값 모름 %d종"):format(s.unknownN) or "")
+    end
+    if s.conf then parts[#parts + 1] = "믿을 만함 " .. ns.Engine.ConfText(s.conf) end
+    if #parts > 0 then kv[#kv + 1] = { "예상 재료값", table.concat(parts, " · "), T.gold } end
+  end
+  local text = KP.ReasonLines(s.reasons, 2)
   local alts = PL and PL.Alts(key, plan, selIt.i) or {}
-  local text = {}
   local a = alts[1]
   if a then
-    text[#text + 1] = ("대체: %s · 약 %d회%s [%s]%s"):format(a.name or "?", a.crafts, a.to < s.to and (" · %d까지"):format(a.to) or "",
-      table.concat(a.tags or {}, "] ["), #alts > 1 and (" · 외 " .. (#alts - 1)) or "")
+    text[#text + 1] = ("대체: %s · 약 %d회%s%s"):format(a.name or "?", a.crafts, a.to < s.to and (" · %d까지"):format(a.to) or "",
+      #alts > 1 and (" · 외 " .. (#alts - 1)) or "")
   end
-  if #warn > 0 then text[#text + 1] = "주의: " .. table.concat(warn, " · ") end
   local btns = {}
   if stop then btns[#btns + 1] = { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 } end
   btns[#btns + 1] = { "수급 보기", stop and "secondary" or "primary", function() KP.Go("supply", key) end, 96 }

@@ -207,7 +207,7 @@ function ns.PlannerRefresh(p, key, plan, empty)
     sub = "먼저 배우기 · " .. ns.Trainer.SourceText(st.id, key, true)
   else
     local k = ns.Know and ns.Know.Text(st.id, false, true)
-    sub = string.format("먼저 배워야 함 · 배우는 숙련도 약 %d 추정%s", st.learnAt or 1, k and (" · " .. k) or "")
+    sub = "먼저 배워야 함 · " .. P.LearnText(st) .. (k and (" · " .. k) or "")
   end
   pl.stepSub:SetText(sub)
 

@@ -164,7 +164,7 @@ Alts = function(key, plan, idx)
   local list = {}
   for _, c in ipairs(cands) do
     -- 지금 만들 수 있고(배웠거나 확인된 배우는 숙련도 이상), 회색이 아닌 것만
-    local usable = c.learned or (c.learnKnown and st.from >= (c.learnAt or 0))
+    local usable = c.learned or ((c.learnKnown or c.learnSrc == "data") and st.from >= (c.learnAt or 0))
     if c.id ~= st.id and usable and P.Chance(c.gray, c.yellow, st.from) > 0 then
       local r = Run(c, st.from, st.to)
       r.id, r.name, r.learned, r.reach = c.id, c.name, c.learned, c.gray - st.from
