@@ -1,0 +1,29 @@
+# 아제로스 비서: 제작 (AzerothCompanion_Crafting)
+
+## 데이터 출처와 연락처 (Data sources & contact)
+
+이 애드온은 아래에 적은 프로젝트들의 공개 데이터를 이용해 만들었습니다. 데이터를 만들고 공개해 주신 분들께 깊이 감사드립니다.
+
+저작권자나 데이터를 제공하신 분께서 사용을 원하지 않으시면, 언제든 아래 메일로 알려 주십시오.
+요청을 받는 즉시 해당 데이터의 사용을 멈추고, 이후 배포본에서 빼겠습니다. 그 밖에 필요하신 조치가 있으면 성심껏 협조하겠습니다.
+미처 허락을 구하지 못한 부분이 있었다면 진심으로 사과드립니다.
+
+- 연락처: mina709093@gmail.com
+
+> This add-on is built with publicly available data from the projects listed below, and we are sincerely grateful to their authors.
+> If you are a rights holder or data provider and would prefer that we not use your data, please contact us at any time at mina709093@gmail.com.
+> We will stop using it immediately upon request, remove it from future releases, and cooperate fully with any further steps you may need.
+> We apologize for any inconvenience this may have caused.
+
+### 어떤 데이터를 어디서 가져오는지
+
+| 데이터 | 가져온 곳 | 조건 | 들어 있는 파일 | 확인 방법 |
+|---|---|---|---|---|
+| 제작법 아이템의 판매 NPC·드랍 몬스터·오브젝트·퀘스트 보상, NPC 이름·부제·위치, 전문기술 상급자 위치 | [QuestieDB](https://github.com/Questie/QuestieDB) 1.1.7 Forever 자료(koKR 이름 포함) | GPLv3 | `Data/RecipeSources.lua` | 게임에서 직접 본 것이 아니므로 화면에 "외부 자료(Forever 미검증)"로 표시합니다. 레시피 연결은 이름 맞춤이라 같은 이름이 있으면 "후보"로 표시합니다 |
+| 레시피별 배우는 숙련도·재료·결과물·도안 아이템, 획득처(상급자·비용, 자동 습득, 상인·값·한정 수량, 몬스터 드랍 확률 앞 5개, 상자·오브젝트, 퀘스트), RecipeSources에 없는 NPC의 영문 이름·위치 | ForeverRecipes(CurseForge 애드온) 2.11.0(작성자 Ismail) 정적 표. 그 표의 출처는 WoW Forever 클라이언트 빌드 1.60.1.70938과 [CMaNGOS Classic DB](https://github.com/cmangos/classic-db)(원 Zero Project·MaNGOS Foundation 기여자) | GPLv3 | `Data/CraftData.lua` | 빌드 자료(신뢰도 B). 게임에서 직접 본 레시피 기록이 있으면 그것을 먼저 씁니다. 자료에 없는 숙련도·재료·획득처는 채우지 않고 "자료에 없음"으로 둡니다 |
+| 전문기술·레시피·재료·숙련도 | 게임(`C_TradeSkillUI`) | - | 저장 자료 | 전문기술 창을 열 때 읽습니다 |
+| 상급자가 가르치는 항목·숙련도·비용·위치 | 게임(상급자 창) | - | 저장 자료 | 직접 연 상급자 창 기록(가장 믿을 수 있는 정보) |
+| 부족 재료 획득처 (실시간) | 설치된 ReagentSource(`ReagentSourceAPI`)·LootAssist(`LootAssistAPI`)를 읽기만 함 | 각 애드온 조건 | 없음 | 각 애드온의 출처 표 참고 |
+
+- 아이템 자료의 권리는 Blizzard Entertainment에 있습니다.
+- 게임 안에서 인터넷에 접속하지 않습니다. 자료는 개발할 때 만든 정적 파일입니다(도구: 상수팩 문서 저장소 `docs/tools/acc_recipe_sources.lua`, `docs/tools/acc_craft_data.lua`).

@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: 아제로스 비서 |cff7fd35a성장|r
+## Title-koKR: 아제로스 비서 |cff7fd35a성장|r
+## Notes: AZEROTH AI COMPANION growth assistant: talent order, leveling plan, next spells and gear in one place. /acgrow
+## Notes-koKR: 아제로스 비서의 성장 비서입니다. 특성 찍는 순서·레벨 계획·다음 배울 주문·장비를 한곳에 모읍니다. /성장
+## Author: 상수
+## Version: 0.8.0
+## Category: 상수팩
+## Dependencies: AzerothCompanion
+## SavedVariables: AzerothCompanionGrowthDB
+
+Core.lua
+Diag.lua
+Talent.lua
+Record.lua
+Level.lua
+Spell.lua
+Gear.lua
+UI\Main.lua
+UI\KitPages.lua
+Changelog.lua

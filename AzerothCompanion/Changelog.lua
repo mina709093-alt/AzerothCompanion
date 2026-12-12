@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.9",
+    "제작·상황·성장 모듈이 아제로스 비서와 함께 설치됩니다. 메인 창의 [제작]·[성장]·[지금 할 일] 화면을 바로 쓸 수 있습니다. 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",
+  },
   { ver = "0.5.8",
     "상수팩 업데이트 내역 창을 다른 창과 같은 어두운 카드 모양으로 바꿨습니다. /상수팩의 주소 복사 창은 없애고 주소를 채팅에 보여 줍니다.",
   },

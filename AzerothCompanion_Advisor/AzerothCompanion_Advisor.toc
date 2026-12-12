@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: 아제로스 비서 |cff66ccff상황|r
+## Title-koKR: 아제로스 비서 |cff66ccff상황|r
+## Notes: AZEROTH AI COMPANION situation assistant: what to do now (quests, crafting, dungeons) and gear goals (BiS) in one window. /acadv
+## Notes-koKR: 아제로스 비서의 상황 비서입니다. 지금 할 일(퀘스트·제작·던전)과 장비 목표(BiS)를 한 창에 보여 줍니다. /상황
+## Author: 상수
+## Version: 0.9.5
+## Category: 상수팩
+## Dependencies: AzerothCompanion
+## OptionalDeps: LootAssist
+## SavedVariables: AzerothCompanionAdvisorDB
+
+Core.lua
+Gear.lua
+Auto.lua
+Now.lua
+Hidden.lua
+Line.lua
+UI\Main.lua
+UI\Gear.lua
+UI\Now.lua
+UI\Hidden.lua
+UI\Line.lua
+Changelog.lua
