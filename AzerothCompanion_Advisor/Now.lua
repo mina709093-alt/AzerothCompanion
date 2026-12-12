@@ -227,14 +227,30 @@ function N.Crafts(pre)
       end
     end
   end
+  -- (0.10.0) 지금 바로 만들 수 있는 BiS(배운 레시피 + 재료 있음, 전리품 도우미 0.25.0 + 제작 비서 0.31.0)를 맨 앞에
+  if pre and pre.ready then
+    local first = {}
+    for _, t in ipairs(targets(pre)) do
+      local p = firstPath(t.item, "craft")
+      if p and p.makeable then
+        first[#first + 1] = { text = ("|cff8fd3c1바로 제작|r %s · %s 재료 있음"):format(slotItem(t), ns.Str(p.profName) or "?"),
+          itemID = t.item.id, why = N.BisWhy(t, "지금 구간", "배운 레시피이고 재료가 가방·은행에 있음") }
+      end
+    end
+    for i = #first, 1, -1 do table.insert(out.lines, 1, first[i]) end
+    while #out.lines > N.MAX do table.remove(out.lines) end
+  end
   -- 안 배운 BiS 제작품(제작 비서 자료가 경로를 줄 때만)
   if pre and pre.ready then
     for _, t in ipairs(targets(pre)) do
       if #out.lines >= N.MAX then break end
       local p = firstPath(t.item, "craft")
-      if p and not p.learned then
+      if p and not p.learned and p.hasProf ~= false then
         local need = int(p.learn) and ("숙련 %d에 배움"):format(int(p.learn)) or "배우는 숙련: 자료에 없음"
-        out.lines[#out.lines + 1] = { text = ("%s → 제작: %s %s"):format(slotItem(t), ns.Str(p.profName) or "?", need),
+        if int(p.need) and int(p.need) > 0 then need = need .. (" · %d 남음"):format(int(p.need)) end
+        local line = ("%s → 제작: %s %s"):format(slotItem(t), ns.Str(p.profName) or "?", need)
+        if ns.Str(p.source) then line = line .. " |cffa8a8a8· " .. p.source .. "|r" end
+        out.lines[#out.lines + 1] = { text = line,
           itemID = t.item.id, why = N.BisWhy(t, "지금 구간", "직접 만들 수 있는 제작품") }
       end
     end

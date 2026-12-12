@@ -205,7 +205,7 @@ local function ShowDetail(p, row)
     if it then
       b.itemID = it.id
       b.name:SetText(("%s %s %s"):format(G.RankBadge(it.rank), G.Colored(it.id, it.name, it.quality), G.Tag(it)))
-      b.info:SetText(("점수 %.1f · %s"):format(tonumber(it.score) or 0, it.stateText or ""))
+      b.info:SetText(("점수 %.1f · %s"):format(tonumber(it.score) or 0, it.stateText or "") .. (it.makeable and " · 바로 제작" or ""))
       local lines = {}
       for _, path in ipairs(it.paths or {}) do
         lines[#lines + 1] = "· " .. (path.text or path.type or "?")
@@ -288,6 +288,7 @@ end
 -- (0.9.0) 통합 메인 창 아이템 › 업그레이드 [칸별 목표] = 코어 공통 틀 목록+상세 카드 (AGENTS.md 0-0절, 14_PAGE_KIT.md)
 --   도구줄: 갈래 알약 [공격대 전][공격대][지금 구간] + 오른쪽 [계산] / 숫자 칸: BiS 확보 · 착용 · 남은 칸
 --   목록: 칸 · 목표(색 이름) / 지금 낀 것 · 순위 · 상태 알약 · 상세: 그 칸 1~3위(점수·상태·얻는 곳) + 목표의 얻는 곳 글
+--   (0.10.0) 1~3위를 누르면 그 후보 기준. 제작품이면 내 숙련·배우는 곳·재료·비용 줄과 [제작에서 보기]·[구할 것에 넣기]
 --   계산은 [계산]을 누를 때만(전리품 도우미 BiSStart), 갈래는 db.ui.tier (예전 화면과 같음)
 local KV = {}
 V.Kit = KV
@@ -344,7 +345,7 @@ function KV.Draw(pg, keepOff)
     local st = ns.Str(row.state) or ""
     items[#items + 1] = { key = row.group, row = row, itemID = tgt and tgt.id,
       title = row.label .. "  " .. (tgt and G.Colored(tgt.id, tgt.name, tgt.quality) or "|cff808080자료 없음|r"),
-      sub = "지금: " .. row.wearing, right = tgt and G.RankBadge(tgt.rank) or nil,
+      sub = "지금: " .. row.wearing .. ((tgt and tgt.makeable) and " · |cff8fd3c1바로 제작|r" or ""), right = tgt and G.RankBadge(tgt.rank) or nil,
       pill = st ~= "" and { st:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), row.done and T.success or T.text2 } or nil }
     if row.group == V.selected then sel = items[#items] end
   end
@@ -356,27 +357,49 @@ function KV.Draw(pg, keepOff)
   if not sel then P.detail:ShowItem({ empty = "칸을 고르면 1~3위와 얻는 곳이 나옵니다." }) return end
   local row = sel.row
   local cands = {}
+  -- (0.10.0) 1~3위 중 고른 후보(V.pick, 칸이 바뀌면 목표). 상세의 얻는 곳·제작 정보·단추는 이 후보 기준
+  local pick
+  if V.pickGroup ~= row.group then V.pick, V.pickGroup = nil, row.group end
   for i = 1, 3 do
     local it = row.items[i]
     if it then
       local p1 = it.paths and it.paths[1]
       cands[#cands + 1] = { key = it.id, itemID = it.id,
         title = G.RankBadge(it.rank) .. " " .. G.Colored(it.id, it.name, it.quality) .. " " .. G.Tag(it),
-        sub = ("점수 %.1f · %s"):format(tonumber(it.score) or 0, it.stateText or "") .. (p1 and (" · " .. (p1.text or p1.type or "?")) or "") }
+        sub = ("점수 %.1f · %s"):format(tonumber(it.score) or 0, it.stateText or "") .. (p1 and (" · " .. (p1.text or p1.type or "?")) or ""),
+        pill = it.makeable and { "바로 제작", T.success } or nil }
+      if it.id == V.pick then pick = it end
     end
   end
   local tgt = row.target
+  pick = pick or tgt
   local lines = {}
-  for _, path in ipairs(tgt and tgt.paths or {}) do
+  for _, path in ipairs(pick and pick.paths or {}) do
     lines[#lines + 1] = "· " .. (path.text or path.type or "?")
     if #lines >= 3 then break end
   end
+  local kv = { { "상태", (ns.Str(row.state) or "-"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), row.done and T.success or nil } }
+  local cp = G.CraftPath(pick)
+  for _, e in ipairs(G.CraftKV(cp)) do kv[#kv + 1] = { e[1], e[2], e[3] and T[e[3]] or nil } end
+  local btns
+  if cp and G.CraftService() and pick then
+    local id = pick.id
+    btns = { { "제작에서 보기", "primary", function() G.CraftOpen(id) end, 110 } }
+    if cp.hasProf ~= false and not (cp.learned and (type(cp.reagents) ~= "table" or cp.makeable)) then
+      btns[#btns + 1] = { "구할 것에 넣기", "secondary", function()
+        ns.Print(G.CraftWant(id))
+        KV.Draw(pg, true)
+      end, 110 }
+    end
+  end
+  local who = (pick and tgt and pick.id ~= tgt.id) and "고른 후보 얻는 곳" or "목표 얻는 곳"
   P.detail:ShowItem({ title = row.label .. " 후보", sub = "지금: " .. row.wearing,
-    kv = { { "상태", (ns.Str(row.state) or "-"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), row.done and T.success or nil } },
-    text = #lines > 0 and ("목표 얻는 곳\n" .. table.concat(lines, "\n")) or "목표 얻는 곳: 자료에 없음",
-    listTitle = "1~3위 · 마우스를 올리면 아이템 정보", list = cands, listSel = tgt and tgt.id,
+    kv = kv,
+    text = #lines > 0 and (who .. "\n" .. table.concat(lines, "\n")) or (who .. ": 자료에 없음"),
+    listTitle = "1~3위 · 누르면 그 후보 기준으로 보기", list = cands, listSel = pick and pick.id,
+    onPick = function(it) V.pick = it.key KV.Draw(pg, true) end,
     onEnter = function(r, it) if it.itemID then UI.ItemTip(r, it.itemID) end end,
-    onLeave = function() UI.HideTip() end })
+    onLeave = function() UI.HideTip() end, buttons = btns })
 end
 
 if UI.Kit() and type(ns.AC.RegisterPagePart) == "function" then

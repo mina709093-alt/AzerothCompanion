@@ -2,6 +2,10 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.14",
+    "제작 0.31.0·상황 0.10.0: BiS와 제작 정보 연결",
+    "새 파일이 있으니 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",
+  },
   { ver = "0.5.13",
     "메인 창 카드 제목이 길면 오른쪽 단추 앞에서 '…'로 끊어 단추와 겹치지 않게 했습니다.",
   },

@@ -6,6 +6,10 @@ if type(SP) ~= "table" or type(SP.RegisterChangelog) ~= "function" then return e
 if type(SP.Register) == "function" then SP:Register(ADDON) end
 
 SP:RegisterChangelog(ADDON, {
+  { ver = "0.31.0",
+    "BiS(전리품 도우미)와 연결했습니다. 아이템 › 업그레이드 [칸별 목표]에서 제작품 후보를 고르면 내 숙련과 배우는 숙련, 도안 얻는 곳, 재료와 부족분 예상 비용이 나옵니다.",
+    "[제작에서 보기]로 그 레시피를 바로 열고, [구할 것에 넣기]로 안 배운 레시피와 재료(한 번 만들 만큼)를 [재료] › 구할 것에 넣습니다. 그 전문기술이 없으면 넣지 않습니다.",
+  },
   { ver = "0.30.2",
     "[계획] 추천을 고쳤습니다. 어디서 배우는지 모르는 레시피는 다른 길이 있으면 쓰지 않고, 그것밖에 없을 때만 씁니다.",
     "'횟수 최소'에서도 만드는 횟수가 비슷하면 재료가 적게 드는 레시피를 고릅니다.",

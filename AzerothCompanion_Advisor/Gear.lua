@@ -135,3 +135,75 @@ G.WHY_TEXT = {
   NO_PATHS = "전리품 도우미의 경로 기능을 불러오지 못했습니다.",
   busy = "계산하는 중입니다. 끝나면 이 화면이 바뀝니다(전투 중에는 쉽니다).",
 }
+
+-- (0.10.0) BiS × 제작 연결 ------------------------------------------------------------
+-- 제작 경로(전리품 도우미 0.25.0 + 제작 비서 0.31.0이 채운 칸: hasProf·rank·learn·need·source·reagents·costText·makeable)
+
+-- 후보의 첫 제작 경로(없으면 nil)
+function G.CraftPath(item)
+  for _, p in ipairs((item and item.paths) or {}) do
+    if p.type == "craft" then return p end
+  end
+  return nil
+end
+
+-- 제작 비서의 BiS 연결 함수(0.31.0 이상). 없으면 nil
+function G.CraftService()
+  local CR = ns.Service("Crafting")
+  if type(CR) == "table" and CR.BISLINK and type(CR.WantItem) == "function" and type(CR.OpenRecipe) == "function" then
+    return CR
+  end
+  return nil
+end
+
+-- 상세 줄: { { 라벨, 값, 색 이름 } } (색 이름 = "success"|"warning"|"danger"|nil)
+function G.CraftKV(p)
+  local kv = {}
+  if not p then return kv end
+  local prof = ns.Str(p.profName) or "전문기술"
+  if p.hasProf == false then
+    kv[#kv + 1] = { "전문기술", prof .. " · 없음", "warning" }
+  elseif ns.Num(p.rank) then
+    kv[#kv + 1] = { "내 숙련", ("%s %d"):format(prof, p.rank) }
+  end
+  local learn = ns.Num(p.learn)
+  if p.learned then
+    kv[#kv + 1] = { "레시피", p.makeable and "배움 · 바로 제작 가능" or "배움", "success" }
+  else
+    local need = ns.Num(p.need)
+    local v = learn and ("숙련 %d에 배움"):format(learn) or "배우는 숙련: 자료에 없음"
+    if need and need > 0 then v = v .. (" · %d 남음"):format(need) end
+    kv[#kv + 1] = { "레시피", v, (need and need > 0) and "warning" or nil }
+    if ns.Str(p.source) then kv[#kv + 1] = { "배우는 곳", p.source } end
+  end
+  if type(p.reagents) == "table" and #p.reagents > 0 then
+    local parts = {}
+    for _, r in ipairs(p.reagents) do
+      local name = ns.Str(r.name) or ("아이템 " .. tostring(r.id))
+      parts[#parts + 1] = ("%s %d/%d"):format(name, ns.Num(r.have) or 0, ns.Num(r.n) or 0)
+    end
+    kv[#kv + 1] = { "재료(가진/필요)", table.concat(parts, ", ") }
+  end
+  if ns.Str(p.costText) then kv[#kv + 1] = { "사면", p.costText } end
+  return kv
+end
+
+-- [구할 것에 넣기] → 채팅 안내 글
+function G.CraftWant(itemID)
+  local CR = G.CraftService()
+  if not CR then return "제작 비서 0.31.0 이상이 필요합니다." end
+  local ok, a, b = pcall(CR.WantItem, itemID)
+  if not ok then return "구할 것에 넣지 못했습니다." end
+  if a == true then
+    return ("제작 › 재료 › 구할 것에 %d개를 넣었습니다(안 배운 레시피와 한 번 만들 재료)."):format(ns.Num(b) or 0)
+  end
+  return ns.Str(b) or "구할 것에 넣지 못했습니다."
+end
+
+-- [제작에서 보기]
+function G.CraftOpen(itemID)
+  local CR = G.CraftService()
+  if not CR then return false end
+  local ok, r = pcall(CR.OpenRecipe, itemID)
+  return ok and r == true
+end
