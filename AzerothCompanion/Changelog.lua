@@ -2,6 +2,10 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.15",
+    "메인 창 자세히 카드 아래 작은 목록이 자리가 없을 때 아래 단추를 덮던 문제를 고쳤습니다. 자리가 없으면 줄 대신 개수만 보여 줍니다.",
+    "자세히 카드 단추가 카드보다 넓으면 폭을 줄여 카드 안에 다 보이게 했습니다.",
+  },
   { ver = "0.5.14",
     "제작 0.31.0·상황 0.10.0: BiS와 제작 정보 연결",
     "새 파일이 있으니 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",

@@ -336,6 +336,10 @@ function K.List(parent, opts)
     if t and b and t ~= b then -- 같으면 아직 자리가 안 잡힌 것(높이 0) → 예전 방식
       if t - b < self.rowH then return 0 end
       h = t - b - 16
+    elseif self.strict and t and b and t ~= 0 then
+      -- (0.5.15) 상세 카드 안 작은 목록: 위·아래가 같은 곳에 잡힘(= 위 글이 길어 자리 없음, 높이 0).
+      --   예전에는 높이 0을 "아직 안 잡힘"으로 보고 본문 높이(452)로 줄을 그려 아래 단추를 덮었음(친구 화면, 2026-12-13)
+      return 0
     end
     return math.max(1, math.floor((h + 4) / self.rowH))
   end
@@ -518,6 +522,7 @@ function K.Detail(parent)
         onSelect = function(it) if self.cur and self.cur.onPick then self.cur.onPick(it) end end,
         onEnter = function(row, it) if self.cur and self.cur.onEnter then self.cur.onEnter(row, it) end end,
         onLeave = function(row) if self.cur and self.cur.onLeave then self.cur.onLeave(row) end end })
+      self.sub_.strict = true -- (0.5.15) 높이 0이면 줄을 그리지 않음
     end
     if self.sub_ then
       self.listCap:SetShown(hasList)
@@ -533,11 +538,24 @@ function K.Detail(parent)
         -- 같은 항목을 다시 그릴 때(자료 갱신)는 넘긴 자리를 그대로
         local same = self.cur ~= nil and self.cur.title ~= nil and self.cur.title == d.title
         self.sub_:SetItems(d.list, d.listKeepOff or same)
+        -- (0.5.15) 자리는 다음 화면에서 잡히므로 한 번 더 그림(높이가 0 그대로면 크기 바뀜 알림이 안 옴)
+        if C_Timer and C_Timer.After and not self.redrawQueued then
+          self.redrawQueued = true
+          C_Timer.After(0, function()
+            self.redrawQueued = nil
+            if self.sub_ and self.listHost:IsShown() then Safe("상세 목록 다시 그림", self.sub_.Redraw, self.sub_) end
+          end)
+        end
       end
     end
     -- 단추 줄 (아래 왼쪽부터). 첫 단추만 primary가 되게 페이지에서 정함
     for _, b in ipairs(self.btns) do b:Hide() end
     local bp
+    -- (0.5.15) 단추 폭 합이 카드 폭보다 넓으면 같은 비율로 줄임(오른쪽 단추가 카드 밖으로 잘리던 것)
+    local want, nb = 0, 0
+    for _, bd in ipairs(not empty and d.buttons or {}) do want, nb = want + (bd[4] or 110), nb + 1 end
+    local fitW = (nb > 0) and (W(self) - 6 * (nb - 1)) or 0
+    local shrink = (nb > 0 and want > fitW and fitW > 0) and (fitW / want) or 1
     for i, bd in ipairs(not empty and d.buttons or {}) do
       local b = self.btns[i]
       if not b then
@@ -547,7 +565,7 @@ function K.Detail(parent)
       end
       b:SetLabel(bd[1])
       b:SetKind(bd[2] or "secondary")
-      b:SetWidth(bd[4] or 110)
+      b:SetWidth(math.floor((bd[4] or 110) * shrink))
       b.fn = bd[3]
       b:ClearAllPoints()
       if bp then b:SetPoint("LEFT", bp, "RIGHT", 6, 0) else b:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0) end

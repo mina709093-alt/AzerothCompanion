@@ -837,7 +837,7 @@ local SUP_TABS = { { "mats", "재료" }, { "want", "구할 것" }, { "trip", "�
 local function SupBuild(parent, pg)
   local K = Kit()
   pg.tab = "mats"
-  pg.P = K.ListDetail(parent, { toolbar = true, stats = 4, listTitle = "재료", detailTitle = "자세히", ratio = 0.52,
+  pg.P = K.ListDetail(parent, { toolbar = true, stats = 4, listTitle = "", detailTitle = "자세히", ratio = 0.52,
     list = { twoLine = true, rightW = 120, empty = "",
       onSelect = function(it)
         pg.sel = it.key
@@ -875,7 +875,7 @@ function KP.SupDraw(pg, keepOff)
   if key ~= nil and ns.Want then wItems, wDone, wTotal = ns.Want.Items(key) end
   pg.tabBtns.want:SetLabel(wTotal > 0 and ("구할 것 %d/%d"):format(wDone, wTotal) or "구할 것")
   if cmp then
-    st:Set(1, "부족", tostring(cmp.shortN) .. "종", "목표까지", cmp.shortN > 0 and T.warning or T.success)
+    st:Set(1, "부족", tostring(cmp.shortN) .. "종", ("목표 %d까지"):format(g.target), cmp.shortN > 0 and T.warning or T.success)
     st:Set(2, "충분", tostring(cmp.enoughN) .. "종", "", T.success)
     st:Set(3, "은행", cmp.bankSeenAt and "확인" or "기록 없음", cmp.bankSeenAt and ns.Ago(cmp.bankSeenAt) or "은행을 한 번 열어 주세요",
       cmp.bankSeenAt and T.text or T.warning)
@@ -901,7 +901,7 @@ function KP.SupDraw(pg, keepOff)
   local items, empty = {}, nil
   if key == nil then empty = "전문기술이 없습니다."
   elseif pg.tab == "want" then
-    pg.P.listCard:SetTitle("구할 것") -- (0.30.1) 짧게: 머리 단추 4개와 겹치지 않게
+    pg.P.listCard:SetTitle("") -- (0.31.1) 제목 없음: 머리 단추 4개가 자리를 다 써서 "구…"로 잘렸음. 고른 단추가 제목 역할
     for _, w in ipairs(wItems) do
       local sub, pill
       if w.kind == "item" then
@@ -920,7 +920,7 @@ function KP.SupDraw(pg, keepOff)
   elseif not plan then empty = why
   elseif plan.done then empty = "목표 달성! 새 목표를 넣어 주세요."
   elseif pg.tab == "mats" then
-    pg.P.listCard:SetTitle(("목표 %d"):format(g.target)) -- (0.30.1) 방법 이름은 [계획]에
+    pg.P.listCard:SetTitle("") -- (0.31.1) "목…"으로 잘리던 제목 대신 목표는 위 [부족] 칸에 "목표 n까지"
     local rows = {}
     if cmp then
       for _, r in ipairs(cmp.rows) do rows[#rows + 1] = r end
@@ -947,7 +947,7 @@ function KP.SupDraw(pg, keepOff)
     end
     if #items == 0 then empty = "필요한 재료가 없습니다." end
   elseif pg.tab == "trip" then
-    pg.P.listCard:SetTitle("들를 곳")
+    pg.P.listCard:SetTitle("") -- (0.31.1)
     local trip, why2
     if ns.Trip then trip, why2 = ns.Trip.Build(key) end
     pg.trip = trip
@@ -968,7 +968,7 @@ function KP.SupDraw(pg, keepOff)
       end
     end
   else
-    pg.P.listCard:SetTitle("체크리스트")
+    pg.P.listCard:SetTitle("") -- (0.31.1)
     if not cItems then empty = cDone or "체크리스트가 없습니다."
     else
       for _, e in ipairs(cItems) do
@@ -993,8 +993,8 @@ function KP.SupDraw(pg, keepOff)
   if pg.tab == "mats" then
     local e, id = selIt.e, selIt.id
     local c = ns.Stock and ns.Stock.Count(id) or { bags = 0, bank = 0, have = 0, alts = 0 }
-    local kv = { { "필요", tostring(e.need or 0) }, { "가방 · 은행", ("%d · %d"):format(c.bags or 0, c.bank or 0) } }
-    if (e.short or 0) > 0 then kv[#kv + 1] = { "부족", tostring(e.short), T.danger } end
+    -- (0.31.1) 필요·가진 수를 한 줄로(부족은 위 알약). 줄이 많아 아래 획득처 목록이 단추를 덮던 것(친구 화면, 2026-12-13)
+    local kv = { { "필요 · 가진 수", ("%d · %d (가방 %d · 은행 %d)"):format(e.need or 0, (c.bags or 0) + (c.bank or 0), c.bags or 0, c.bank or 0) } }
     if (c.alts or 0) > 0 then kv[#kv + 1] = { "다른 캐릭터", tostring(c.alts) } end
     local src = ns.Sources and ns.Sources.For(id) or {}
     local list = SourceItems(src, T)
@@ -1009,16 +1009,16 @@ function KP.SupDraw(pg, keepOff)
       local has = false
       for _, it in ipairs(list) do if it.stop then has = true break end end
       if has then
-        btns[#btns + 1] = { "가까운 곳 길 안내", "primary", function()
+        btns[#btns + 1] = { "가까운 곳 안내", "primary", function()
           -- 재료 획득처가 못 하면(위치 없음 등) 이 목록의 첫 좌표 줄로 안내
           if not ns.Sources.RSGuide(id) then
             for _, it in ipairs(list) do if it.stop then GoStop(it) break end end
           end
-        end, 120 }
+        end, 100 }
       end
       local k = ns.Sources.RSKey()
-      btns[#btns + 1] = { "획득처 크게 보기", #btns == 0 and "primary" or "secondary", function() ns.Sources.RSOpen(id) end, 120 }
-      if k then note = ("재료 줄에 마우스를 올리고 %s를 눌러도 같은 화면입니다."):format(k) end
+      btns[#btns + 1] = { "크게 보기", #btns == 0 and "primary" or "secondary", function() ns.Sources.RSOpen(id) end, 76 }
+      if k then note = ("재료 줄에서 %s를 눌러도 크게 보기와 같습니다."):format(k) end
     elseif rsState == "off" then
       note = "재료 획득처 모듈이 꺼져 있어 일부 획득처를 보여 줄 수 없습니다. (설정 › 모듈)"
     end
@@ -1027,14 +1027,14 @@ function KP.SupDraw(pg, keepOff)
       btns[#btns + 1] = { has and "구할 것에서 빼기" or "구할 것에 넣기", #btns == 0 and "primary" or "ghost", function()
         if has then ns.Want.Remove(key, "item", id) else ns.Want.Add(key, "item", id, math.max(e.need or 1, 1)) end
         pg.draw(pg, true)
-      end, 120 }
+      end, 110 }
     end
-    pg.P.detail:ShowItem({ title = selIt.title, sub = "재료 획득처", kv = kv,
+    pg.P.detail:ShowItem({ title = selIt.title, kv = kv,
       badges = { (e.short or 0) > 0 and { "부족 " .. e.short, T.danger } or { "충분", T.success } },
       text = (#list == 0 and ((ns.Sources and ns.Sources.Best(id) or "획득처 정보가 없습니다.") .. "\n") or "")
-        .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음") .. (#list > 0 and " · 좌표 줄을 누르면 길 안내" or "")
+        .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음")
         .. (note and ("\n" .. note) or ""),
-      list = #list > 0 and list or nil, listTitle = ("획득처 %d"):format(#list), onPick = GoStop, buttons = btns })
+      list = #list > 0 and list or nil, listTitle = ("획득처 %d · 좌표 줄을 누르면 길 안내"):format(#list), onPick = GoStop, buttons = btns })
   elseif pg.tab == "trip" then
     local e = selIt.e
     local kv = { { "장소", e.place or "-" } }
