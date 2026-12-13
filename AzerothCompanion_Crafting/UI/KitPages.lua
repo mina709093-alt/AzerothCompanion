@@ -9,6 +9,9 @@
 --   계획  : 도구줄 [목표 바꾸기] · 맨 위 "목표" 줄 + 단계 목록 · 머리 단추 [방법: …] · 상세(재료 표·가능 횟수·이유·대체)
 --   재료  : 머리 단추 [재료][동선][체크] · 재료(부족 먼저)/들를 곳/체크 목록 · 상세(획득처 목록·길 안내·손 체크)
 --   예전 상세 화면(recipe·source·check)으로 여는 요청(UI.Open)은 KP.Go가 해당 페이지와 고른 줄로 바꿉니다.
+--   (0.32.0) 재료 범위 KP.scope = step(이번 단계, 기본) / next(다음 단계) / goal(목표까지 전체). [재료] 맨 위 "범위" 줄로 바꾸고,
+--           [추천] 카드는 이번 단계 재료(가진 수/필요 수 막대)와 [이번 단계 부족 재료]·[목표 N까지 전체 재료] 단추.
+--           계산은 Stock.CompareScope (research/crafting_material_scope/).
 local _, ns = ...
 if not ns.AC or not ns.UI then return end
 local UI, Safe = ns.UI, ns.Safe
@@ -102,16 +105,34 @@ local function HomeBuild(parent, pg)
   pg.P.toolbar:SetPrimary("진단", function() if ns.DiagRun then Safe("진단 버튼", ns.DiagRun) end end, 80)
 end
 
--- 첫 단계의 재료 요약: "거친 돌 30 (가방 18 · 부족 12)" 최대 2종 + "외 n종"
-local function MatsLine(v)
-  if not v or #v.mats == 0 then return nil end
-  local parts = {}
-  for i, m in ipairs(v.mats) do
-    if i > 2 then parts[#parts + 1] = ("외 %d종"):format(#v.mats - 2) break end
-    parts[#parts + 1] = ("%s %d (가방 %d%s)"):format(m.name or ItemName(m.id), m.need or 0, m.bags or 0,
-      (m.short or 0) > 0 and (" · 부족 " .. m.short) or "")
+-- (0.32.0) 재료 범위 ---------------------------------------------------------------------------
+--   세션 값(저장 안 함). /reload 뒤에는 기본 "이번 단계".
+KP.scope = "step"
+KP.SCOPE_KO = { step = "이번 단계", next = "다음 단계", goal = "목표까지" }
+function KP.ScopeName(scope, target)
+  if scope == "goal" then return target and ("목표 %d까지"):format(target) or "목표까지" end
+  return KP.SCOPE_KO[scope] or KP.SCOPE_KO.step
+end
+function KP.SetScope(scope)
+  if scope ~= "next" and scope ~= "goal" then scope = "step" end
+  KP.scope = scope
+end
+
+-- 이번 단계 재료 줄(카드 안 목록): 이름 · 가진 수 / 필요 수 · 막대 · n개 부족
+local function MatRows(v, T)
+  local out = {}
+  for _, m in ipairs(v and v.mats or {}) do
+    local have = (m.bags or 0) + (m.bank or 0)
+    local sub
+    if (m.short or 0) > 0 then sub = ("%d개 부족"):format(m.short)
+    elseif (m.bags or 0) < (m.need or 0) then sub = ("은행에서 %d개 꺼내기"):format((m.need or 0) - (m.bags or 0))
+    else sub = "충분" end
+    out[#out + 1] = { key = "m" .. tostring(m.id), id = m.id, title = m.name or ItemName(m.id), sub = sub,
+      right = ("%d / %d개"):format(math.min(have, m.need or 0), m.need or 0),
+      pill = (m.short or 0) > 0 and { "부족 " .. m.short, T.danger } or { "충분", T.success },
+      bar = (m.need or 0) > 0 and math.min(1, have / m.need) or 1, barColor = (m.short or 0) > 0 and T.accent or T.success }
   end
-  return table.concat(parts, ", ")
+  return out
 end
 
 -- 단계 한 줄 글: "120에서 ○○ 배우기" / "120~160 ○○"
@@ -163,9 +184,11 @@ function KP.NowCard(key)
   end
   if ns.Price and ns.Price.Available() then badges[#badges + 1] = { "Auctionator 가격", T.text2 }
   else badges[#badges + 1] = { "가격 모름", T.muted } end
-  if v then
+  if v and #v.mats > 0 then
+    -- (0.32.0) 이번 단계 기준: 부족 / 제작 준비 완료(가방만으로) / 은행에서 꺼내면 됨
     if #v.short > 0 then badges[#badges + 1] = { "재료 부족 " .. #v.short .. "종", T.warning }
-    elseif #v.mats > 0 then badges[#badges + 1] = { "재료 충분", T.success } end
+    elseif (v.canBags or 0) >= (v.need or 0) then badges[#badges + 1] = { "제작 준비 완료", T.success }
+    else badges[#badges + 1] = { "은행에서 꺼내기", T.info } end
   end
   if not s then
     -- 단계가 없음: 상급자 단계 또는 빈 구간
@@ -201,29 +224,41 @@ function KP.NowCard(key)
     d.kv[#d.kv + 1] = { "비용", "약 " .. Money(s.cost or 0) .. ((s.unknownN or 0) > 0 and (" + 값 모름 %d종"):format(s.unknownN) or ""), T.gold }
   end
   if not s.learned then d.kv[#d.kv + 1] = { "배우기", P.LearnText(s) .. (ns.Trainer and (" · " .. ns.Trainer.SourceText(s.id, key, true)) or "") } end
-  local ml = MatsLine(v)
-  if ml then d.kv[#d.kv + 1] = { "재료", ml, v and #v.short > 0 and T.warning or nil } end
   local nxt = plan.steps[2]
-  d.kv[#d.kv + 1] = { "다음", nxt and StepLine(nxt) or ("목표 %d 도착"):format(plan.to) }
-  d.buttons = {}
-  if stop then d.buttons[#d.buttons + 1] = { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 } end
-  if v and #v.short > 0 then
-    d.buttons[#d.buttons + 1] = { "부족한 재료", #d.buttons == 0 and "primary" or "secondary", function() KP.Go("supply", key) end, 100 }
-  end
-  if not s.learned then
-    d.buttons[#d.buttons + 1] = { "획득 경로", #d.buttons == 0 and "primary" or "secondary", function() KP.Go("recipe", { key = key, id = s.id }) end, 90 }
-  end
-  if #d.buttons == 0 then d.buttons[#d.buttons + 1] = { "계획 보기", "primary", function() KP.Go("plan", key) end, 90 } end
-  -- 다른 방법(대체 레시피) = 카드 안 작은 목록
+  local nv = views[2]
+  d.kv[#d.kv + 1] = { "다음", nxt and (StepLine(nxt) .. ((nv and #nv.short > 0) and (" · 부족 %d종"):format(#nv.short) or ""))
+    or ("목표 %d 도착"):format(plan.to) }
+  -- (0.30.x까지 카드 목록이던) 다른 방법은 한 줄로: 카드 목록 자리는 이번 단계 재료(0.32.0)
   local alts = PL and PL.Alts and PL.Alts(key, plan, 1) or {}
   if #alts > 0 then
-    d.list = {}
+    local names = {}
     for i, a in ipairs(alts) do
-      d.list[#d.list + 1] = { key = "a" .. i, title = a.name or "?",
-        sub = ("약 %d회%s"):format(a.crafts or 0, (a.to and a.to < s.to) and (" · %d까지"):format(a.to) or ""),
-        pill = a.tags and a.tags[1] and { a.tags[1], T.info } or nil }
+      if i > 2 then break end
+      names[#names + 1] = ("%s(약 %d회)"):format(a.name or "?", a.crafts or 0)
     end
-    d.listTitle = ("다른 방법 %d"):format(#alts)
+    d.kv[#d.kv + 1] = { "다른 방법", table.concat(names, ", ") }
+  end
+  d.buttons = {}
+  local function Add(label, fn, w)
+    if #d.buttons >= 3 then return end
+    d.buttons[#d.buttons + 1] = { label, #d.buttons == 0 and "primary" or "secondary", fn, w }
+  end
+  if stop then Add("상급자 길 안내", function() Safe("길 안내", ns.Go.To, stop) end, 120) end
+  if v and #v.mats > 0 then
+    -- (0.32.0) 이번 단계 재료만 / 목표까지 전체 재료를 따로 여는 단추
+    Add(#v.short > 0 and "이번 단계 부족 재료" or "이번 단계 재료", function() KP.Go("supply", { key = key, scope = "step" }) end, 130)
+    Add(("목표 %d까지 전체 재료"):format(plan.to), function() KP.Go("supply", { key = key, scope = "goal" }) end, 150)
+  end
+  if not s.learned and not stop then
+    Add("획득 경로", function() KP.Go("recipe", { key = key, id = s.id }) end, 90)
+  end
+  if #d.buttons == 0 then Add("계획 보기", function() KP.Go("plan", key) end, 90) end
+  -- 이번 단계 재료 = 카드 안 작은 목록(가진 수 / 필요 수 막대). 누르면 [재료] 이번 단계에서 그 재료
+  if v and #v.mats > 0 then
+    d.list = MatRows(v, T)
+    d.listTitle = s.learned and ("이번 제작에 필요한 재료 · %d회"):format(v.need or 0)
+      or ("배운 뒤 이번 제작에 필요한 재료 · %d회"):format(v.need or 0)
+    d.onPick = function(it) KP.Go("supply", { key = key, scope = "step", id = it.id }) end
   end
   d.goalText, d.plan, d.view, d.auto, d.target = goalText, plan, v, auto, target
   return d
@@ -303,13 +338,23 @@ function KP.HomeDraw(pg)
     local plan = d.plan
     local nxt = plan and plan.steps and plan.steps[2]
     if plan and not plan.done then
+      local St = ns.Stock
+      local views = ns.Planner and ns.Planner.Steps(plan) or {}
+      local nc = nxt and St and St.CompareScope and St.CompareScope(plan, "next", views)
       blocks[#blocks + 1] = { cap = "다음 단계", title = nxt and StepLine(nxt) or "없음",
-        text = nxt and (not nxt.learned and "배우기 필요" or ("약 %d회"):format(nxt.crafts or 0)) or ("남은 단계 %d"):format(#(plan.steps or {})) }
-      local cmp = ns.Stock and ns.Stock.Compare(plan)
+        text = nxt and ((not nxt.learned and "배우기 필요" or ("약 %d회"):format(nxt.crafts or 0))
+          .. ((nc and nc.shortN > 0) and (" · 부족 %d종"):format(nc.shortN) or ""))
+          or ("남은 단계 %d"):format(#(plan.steps or {})) }
+      -- (0.32.0) 재료 블록 = 이번 단계(크게) + 목표까지(작게)
+      local sc = St and St.CompareScope and St.CompareScope(plan, "step", views)
+      local cmp = St and St.Compare(plan)
       if cmp then
         local cost = ns.Price and ns.Price.Cost and ns.Price.Cost(cmp.rows)
-        blocks[#blocks + 1] = { cap = "재료", title = cmp.shortN > 0 and ("부족 %d종"):format(cmp.shortN) or "충분",
-          text = (cost and cost.known > 0) and ("부족분 약 " .. ns.Price.Money(cost.total)) or (ns.Price and ns.Price.Available() and "가격 모름" or "Auctionator 없음 · 개수 기준") }
+        local title = "충분"
+        if sc and not sc.none then title = sc.shortN > 0 and ("이번 단계 부족 %d종"):format(sc.shortN) or "이번 단계 준비 완료" end
+        blocks[#blocks + 1] = { cap = "재료", title = title,
+          text = (cmp.shortN > 0 and ("목표까지 부족 %d종"):format(cmp.shortN) or "목표까지 충분")
+            .. ((cost and cost.known > 0) and (" · 약 " .. ns.Price.Money(cost.total)) or "") }
       end
     end
     local sum = ns.Recipes and ns.Recipes.Summary(key)
@@ -825,7 +870,9 @@ function KP.PlanDraw(pg, keepOff)
   end
   local btns = {}
   if stop then btns[#btns + 1] = { "상급자 길 안내", "primary", function() Safe("길 안내", ns.Go.To, stop) end, 120 } end
-  btns[#btns + 1] = { "재료 보기", stop and "secondary" or "primary", function() KP.Go("supply", key) end, 96 }
+  -- (0.32.0) 1단계 = 이번 단계, 2단계 = 다음 단계, 그 뒤 = 목표까지(그 단계 재료는 이 상세 목록에 있음)
+  local scope = selIt.i == 1 and "step" or (selIt.i == 2 and "next" or "goal")
+  btns[#btns + 1] = { "재료 보기", stop and "secondary" or "primary", function() KP.Go("supply", { key = key, scope = scope }) end, 96 }
   pg.P.detail:ShowItem({ title = s.name or "?", sub = ("%d단계 · %s"):format(selIt.i, s.learned and "배움" or "안 배움"), kv = kv,
     text = #text > 0 and table.concat(text, "\n") or nil, list = #mats > 0 and mats or nil, listTitle = ("재료 %d종 (누르면 획득처)"):format(#mats),
     onPick = function(it) KP.Go("source", { key = key, id = it.id }) end, buttons = btns })
@@ -861,11 +908,25 @@ function KP.SupDraw(pg, keepOff)
   local P = ns.Plan
   local st = pg.P.stats
   local g = key ~= nil and P.GetGoal(key)
-  local plan, why
+  local plan, why, target
   if g then
     if ns.Planner then plan, why = ns.Planner.Plan(key) else plan, why = P.Build(key, g.target, g.mode) end
+    target = g.target
+  elseif key ~= nil and ns.Planner and ns.Planner.NowPlan then
+    -- (0.32.0) 목표를 저장하지 않았으면 [추천]과 같은 자동 목표 계획([추천]에서 단추를 눌렀는데 "목표가 없습니다"가 나오던 것)
+    local auto
+    plan, why, auto, target = ns.Planner.NowPlan(key)
+    if not (plan and auto) then plan, target = nil, nil end
   end
-  local cmp = plan and not plan.done and ns.Stock and ns.Stock.Compare(plan)
+  -- (0.32.0) 범위별 비교: 이번 단계 / 다음 단계 / 목표까지 (Stock.CompareScope)
+  local scope = KP.scope
+  local St = ns.Stock
+  local cmp = plan and not plan.done and St and (St.CompareScope and St.CompareScope(plan, scope) or St.Compare(plan))
+  local stepId = plan and ns.Planner and ns.Planner.StepId and ns.Planner.StepId(plan, scope == "next" and 2 or 1)
+  if pg.tab == "mats" and scope ~= "goal" and pg.stepId ~= nil and stepId ~= pg.stepId and pg.sel ~= "scope" then
+    pg.sel = nil -- 단계가 바뀜(단계 끝·목표 변경·재계산): 이전 단계 재료 줄 선택을 지움
+  end
+  pg.stepId = stepId
   local cItems, cDone, cTotal
   if key ~= nil and g and ns.Check then cItems, cDone, cTotal = ns.Check.List(key) end
   for k, b in pairs(pg.tabBtns) do b:SetKind(k == pg.tab and "selected" or "secondary") end
@@ -874,8 +935,8 @@ function KP.SupDraw(pg, keepOff)
   local wItems, wDone, wTotal = {}, 0, 0
   if key ~= nil and ns.Want then wItems, wDone, wTotal = ns.Want.Items(key) end
   pg.tabBtns.want:SetLabel(wTotal > 0 and ("구할 것 %d/%d"):format(wDone, wTotal) or "구할 것")
-  if cmp then
-    st:Set(1, "부족", tostring(cmp.shortN) .. "종", ("목표 %d까지"):format(g.target), cmp.shortN > 0 and T.warning or T.success)
+  if cmp and not cmp.none then
+    st:Set(1, "부족", tostring(cmp.shortN) .. "종", KP.ScopeName(scope, target), cmp.shortN > 0 and T.warning or T.success)
     st:Set(2, "충분", tostring(cmp.enoughN) .. "종", "", T.success)
     st:Set(3, "은행", cmp.bankSeenAt and "확인" or "기록 없음", cmp.bankSeenAt and ns.Ago(cmp.bankSeenAt) or "은행을 한 번 열어 주세요",
       cmp.bankSeenAt and T.text or T.warning)
@@ -890,11 +951,11 @@ function KP.SupDraw(pg, keepOff)
   end
   -- 주 단추: 동선 = 순서대로 안내, 재료·구할 것 = Auctionator 쇼핑 목록 만들기(부족한 것이 있을 때)
   local shop = (pg.tab == "mats" or pg.tab == "want") and key ~= nil and ns.Want and ns.Price and ns.Price.ShoppingAvailable()
-    and ns.Want.Shopping(key, plan) or nil
+    and ns.Want.Shopping(key, plan, scope) or nil
   if pg.tab == "trip" then
     pg.P.toolbar:SetPrimary("순서대로 안내", function() if ns.Trip then Safe("동선 안내", ns.Trip.Start, key) end end, 120)
   elseif shop and #shop > 0 then
-    pg.P.toolbar:SetPrimary("쇼핑 목록 만들기", function() KP.MakeShopping(key, plan) end, 130)
+    pg.P.toolbar:SetPrimary("쇼핑 목록 만들기", function() KP.MakeShopping(key, plan, scope) end, 130)
   else
     pg.P.toolbar:SetPrimary(nil)
   end
@@ -916,11 +977,13 @@ function KP.SupDraw(pg, keepOff)
     if #items == 0 then
       empty = "아직 넣은 것이 없습니다. 재료나 레시피 자세히에서 [구할 것에 넣기]를 누르면 여기에 모입니다."
     end
-  elseif not g then empty = "목표가 없습니다. [계획]에서 목표 숙련도를 정해 주세요."
+  elseif not g and not plan then empty = "목표가 없습니다. [계획]에서 목표 숙련도를 정해 주세요."
   elseif not plan then empty = why
   elseif plan.done then empty = "목표 달성! 새 목표를 넣어 주세요."
   elseif pg.tab == "mats" then
     pg.P.listCard:SetTitle("") -- (0.31.1) "목…"으로 잘리던 제목 대신 목표는 위 [부족] 칸에 "목표 n까지"
+    -- (0.32.0) 맨 위 "범위" 줄: 누르면 오른쪽에서 [이번 단계][다음 단계][목표 N까지]
+    items[1] = KP.ScopeRow(cmp, scope, target, T)
     local rows = {}
     if cmp then
       for _, r in ipairs(cmp.rows) do rows[#rows + 1] = r end
@@ -929,6 +992,8 @@ function KP.SupDraw(pg, keepOff)
     for _, e in ipairs(rows) do
       local bank = tostring(e.bank or 0)
       if not cmp.bankSeenAt then bank = "?" elseif time() - cmp.bankSeenAt > P.BANK_OLD then bank = bank .. "(기록)" end
+      local right = ("가방 %d · 은행 %s"):format(e.bags or 0, bank)
+      if scope == "next" then right = ("남는 수 %d"):format(e.have or 0) end
       local sub, pill
       if e.status == "short" then
         local cost = ns.Price and ns.Price.ShortText(e.id, e.short)
@@ -943,9 +1008,14 @@ function KP.SupDraw(pg, keepOff)
         pill = { "안 쓰임", T.muted }
       end
       items[#items + 1] = { key = "m" .. tostring(e.id), id = e.id, e = e, title = e.name or ItemName(e.id), sub = sub,
-        right = ("가방 %d · 은행 %s"):format(e.bags or 0, bank), pill = pill, dim = e.status ~= "short" and e.status ~= "enough" }
+        right = right, pill = pill, dim = e.status ~= "short" and e.status ~= "enough" }
     end
-    if #items == 0 then empty = "필요한 재료가 없습니다." end
+    if #items == 1 and cmp and cmp.none then
+      items[#items + 1] = { key = "none", title = scope == "next" and ("다음 단계가 없습니다. 이번 단계를 마치면 목표 %d에 닿습니다."):format(target or plan.to)
+        or "이번 단계가 없습니다.", dim = true }
+    elseif #items == 1 then
+      items[#items + 1] = { key = "none", title = "이 범위에 필요한 재료가 없습니다.", dim = true }
+    end
   elseif pg.tab == "trip" then
     pg.P.listCard:SetTitle("") -- (0.31.1)
     local trip, why2
@@ -981,6 +1051,8 @@ function KP.SupDraw(pg, keepOff)
   pg.P.list:SetEmpty(empty or "표시할 것이 없습니다.")
   local selIt
   for _, it in ipairs(items) do if it.key == pg.sel then selIt = it end end
+  -- (0.32.0) 재료 탭은 범위 줄이 아닌 첫 재료 줄을 먼저 고름
+  if not selIt and items[1] and items[1].key == "scope" then selIt = (items[2] and items[2].key ~= "none") and items[2] or items[1] end
   selIt = selIt or items[1]
   pg.sel = selIt and selIt.key or nil
   pg.P.list.sel = pg.sel
@@ -990,11 +1062,24 @@ function KP.SupDraw(pg, keepOff)
     pg.P.detail:ShowItem({ empty = empty or "표시할 것이 없습니다." })
     return
   end
-  if pg.tab == "mats" then
+  if pg.tab == "mats" and (selIt.key == "scope" or selIt.key == "none") then
+    KP.ScopeDetail(pg, key, plan, scope, target)
+  elseif pg.tab == "mats" then
     local e, id = selIt.e, selIt.id
     local c = ns.Stock and ns.Stock.Count(id) or { bags = 0, bank = 0, have = 0, alts = 0 }
     -- (0.31.1) 필요·가진 수를 한 줄로(부족은 위 알약). 줄이 많아 아래 획득처 목록이 단추를 덮던 것(친구 화면, 2026-12-13)
     local kv = { { "필요 · 가진 수", ("%d · %d (가방 %d · 은행 %d)"):format(e.need or 0, (c.bags or 0) + (c.bank or 0), c.bags or 0, c.bank or 0) } }
+    -- (0.32.0) 다음 단계: 이번 단계가 먼저 쓰고 남는 수 / 목표까지: 단계별로 얼마나 쓰는지
+    if scope == "next" and e.status ~= "unused" then
+      kv[#kv + 1] = { "이번 단계 뒤", ("남는 수 %d (이번 단계에 %d개 씀)"):format(e.have or 0, math.max(0, (c.have or 0) - (e.have or 0))) }
+    elseif scope == "goal" and e.byStep then
+      local parts = {}
+      for i, b in ipairs(e.byStep) do
+        if i > 3 then parts[#parts + 1] = ("외 %d단계"):format(#e.byStep - 3) break end
+        parts[#parts + 1] = ("%d. %s %d"):format(b.i, b.name or "?", b.need)
+      end
+      kv[#kv + 1] = { "단계별", table.concat(parts, " · ") }
+    end
     if (c.alts or 0) > 0 then kv[#kv + 1] = { "다른 캐릭터", tostring(c.alts) } end
     local src = ns.Sources and ns.Sources.For(id) or {}
     local list = SourceItems(src, T)
@@ -1030,7 +1115,8 @@ function KP.SupDraw(pg, keepOff)
       end, 110 }
     end
     pg.P.detail:ShowItem({ title = selIt.title, kv = kv,
-      badges = { (e.short or 0) > 0 and { "부족 " .. e.short, T.danger } or { "충분", T.success } },
+      badges = { (e.short or 0) > 0 and { "부족 " .. e.short, T.danger } or { "충분", T.success },
+        e.status ~= "unused" and { KP.ScopeName(scope, target), T.info } or nil },
       text = (#list == 0 and ((ns.Sources and ns.Sources.Best(id) or "획득처 정보가 없습니다.") .. "\n") or "")
         .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음")
         .. (note and ("\n" .. note) or ""),
@@ -1062,6 +1148,53 @@ function KP.SupDraw(pg, keepOff)
         pg.draw(pg, true)
       end, 100 } } })
   end
+end
+
+-- (0.32.0) [재료] 맨 위 범위 줄: "이번 단계 · 돌비늘대구구이 12회" / "다음 단계 · ○○ 8회" / "목표 300까지 전체"
+function KP.ScopeRow(cmp, scope, target, T)
+  local st = cmp and cmp.step
+  local title
+  if scope == "goal" then title = KP.ScopeName("goal", target) .. " 전체"
+  elseif st then
+    title = ("%s · %s %d회%s"):format(KP.ScopeName(scope), st.name or "?", st.crafts or 0, st.learned and "" or " (배운 뒤)")
+  else title = KP.ScopeName(scope) end
+  return { key = "scope", title = title, sub = "범위 · 누르면 이번 단계 / 다음 단계 / 목표까지 바꾸기", dot = T.accent,
+    pill = cmp and not cmp.none and (cmp.shortN > 0 and { "부족 " .. cmp.shortN .. "종", T.warning }
+      or (cmp.ready and { scope == "goal" and "충분" or "준비 완료", T.success })) or nil }
+end
+
+-- 범위 상세: 세 범위의 부족 수 비교 + 범위 단추
+function KP.ScopeDetail(pg, key, plan, scope, target)
+  local T = T_()
+  local St = ns.Stock
+  if not (plan and St and St.CompareScope) then
+    pg.P.detail:ShowItem({ empty = "계획이 없습니다." })
+    return
+  end
+  local views = ns.Planner and ns.Planner.Steps(plan) or {}
+  local kv = {}
+  for _, sc in ipairs(St.SCOPES) do
+    local c = St.CompareScope(plan, sc, views)
+    local val
+    if c.none then val = sc == "next" and "다음 단계 없음" or "없음"
+    else
+      val = c.shortN > 0 and ("부족 %d종 · 충분 %d종"):format(c.shortN, c.enoughN) or ("충분 %d종"):format(c.enoughN)
+      if c.step then val = ("%s %d회 · "):format(c.step.name or "?", c.step.crafts or 0) .. val end
+    end
+    kv[#kv + 1] = { KP.ScopeName(sc, target) .. (sc == scope and " ✓" or ""), val,
+      sc == scope and T.accent or ((not c.none and c.shortN > 0) and T.warning or nil) }
+  end
+  local btns = {}
+  for _, sc in ipairs(St.SCOPES) do
+    btns[#btns + 1] = { KP.ScopeName(sc, target), sc == scope and "primary" or "secondary", function()
+      KP.SetScope(sc)
+      pg.sel = "scope"
+      pg.draw(pg)
+    end, sc == "goal" and 110 or 86 }
+  end
+  pg.P.detail:ShowItem({ title = "재료 범위", sub = "지금: " .. KP.ScopeName(scope, target), kv = kv,
+    text = "이번 단계 = 지금 추천 제작을 권장 횟수만큼 만들 재료. 다음 단계 = 이번 단계가 쓰고 남는 수로 셈. 목표까지 = 모든 단계 합계.",
+    buttons = btns })
 end
 
 -- (0.28.0) 레시피 상세 단추: 안 배운 레시피면 [구할 것에 넣기/빼기] 먼저
@@ -1108,10 +1241,11 @@ function KP.WantDetail(pg, key, w)
 end
 
 -- (0.28.0) Auctionator 쇼핑 목록 "상수팩: <전문기술>" 만들기 (계획 부족 재료 + 구할 것)
-function KP.MakeShopping(key, plan)
-  local rows = ns.Want.Shopping(key, plan)
+function KP.MakeShopping(key, plan, scope)
+  local rows = ns.Want.Shopping(key, plan, scope)
   local ok, r = ns.Price.MakeShoppingList("상수팩: " .. ProfName(key), rows)
-  if ok then ns.Print(("Auctionator 쇼핑 목록 '상수팩: %s'을 만들었습니다(%d개). 경매장 [쇼핑] 탭에서 검색하세요."):format(ProfName(key), r))
+  if ok then ns.Print(("Auctionator 쇼핑 목록 '상수팩: %s'을 만들었습니다(%d개%s). 경매장 [쇼핑] 탭에서 검색하세요."):format(ProfName(key), r,
+    scope and (" · " .. KP.ScopeName(scope, plan and plan.to) .. " 부족분 + 구할 것") or ""))
   else ns.Print("쇼핑 목록을 만들지 못했습니다: " .. tostring(r)) end
   return ok, r
 end
@@ -1130,6 +1264,10 @@ function KP.Go(name, arg)
     if pg then pg.tab, pg.sel = "mats", "m" .. tostring(arg.id) end
   elseif name == "check" then
     if pg then pg.tab, pg.sel = "check", nil end
+  elseif name == "supply" and type(arg) == "table" and arg.scope then
+    -- (0.32.0) 범위를 정해 [재료] › 재료로 (id가 있으면 그 재료 줄)
+    KP.SetScope(arg.scope)
+    if pg then pg.tab, pg.sel = "mats", arg.id and ("m" .. tostring(arg.id)) or nil end
   elseif name == "supply" and pg and pg.tab == "check" then
     pg.tab = "mats"
   end

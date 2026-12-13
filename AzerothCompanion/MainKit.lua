@@ -187,7 +187,7 @@ end
 
 -- 목록 ----------------------------------------------------------------------------
 -- item = { key, title, sub, right, dot = 색, pill = { 글, 색 }, check = true/false/nil, dim = true(흐리게), icon = 텍스처,
---          head = true(구역 제목 줄: 카드 없이 작은 제목) }
+--          head = true(구역 제목 줄: 카드 없이 작은 제목), bar = 0~1(0.5.17 줄 아래 얇은 진행 막대), barColor = 색 }
 --   opts = { rowH, empty = "빈 목록 글", onSelect = function(item), onCheck = function(item, on), twoLine = true(부제를 둘째 줄) }
 
 local function ListRow(L)
@@ -223,6 +223,15 @@ local function ListRow(L)
   r.right = NoWrap(s.Text(r, false, s.TYPE.caption, T.text2))
   r.right:SetJustifyH("RIGHT")
   r.pill = s.Pill(r)
+  -- (0.5.17) 줄 아래 얇은 진행 막대(가진 수 / 필요 수 등)
+  r.barBg = r:CreateTexture(nil, "ARTWORK")
+  r.barBg:SetHeight(3)
+  s.Solid(r.barBg, T.bg4, 1)
+  r.bar = r:CreateTexture(nil, "OVERLAY")
+  r.bar:SetHeight(3)
+  r.bar:SetPoint("TOPLEFT", r.barBg, "TOPLEFT", 0, 0)
+  r.barBg:Hide()
+  r.bar:Hide()
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   r:SetScript("OnClick", function(self, button)
     if not self.item then return end
@@ -306,6 +315,19 @@ local function DrawRow(L, r, it)
     end
   end
   s.Ink(r.title, it.dim and T.muted or (it.color or (it.head and T.text2) or T.text))
+  -- (0.5.17) 진행 막대: it.bar = 0~1. 줄 아래쪽 안, 글 시작부터 오른쪽 글 앞까지
+  local bar = tonumber(it.bar)
+  r.barBg:SetShown(bar ~= nil and not it.head)
+  r.bar:SetShown(bar ~= nil and not it.head and bar > 0)
+  if bar ~= nil and not it.head then
+    r.barBg:ClearAllPoints()
+    r.barBg:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", x, 4)
+    r.barBg:SetPoint("RIGHT", r, "RIGHT", rEdge, 0)
+    local bw = tonumber(r.barBg:GetWidth()) or 0
+    if bw <= 0 then bw = math.max(40, (tonumber(r:GetWidth()) or 200) - x + rEdge) end
+    r.bar:SetWidth(math.max(1, math.floor(bw * math.max(0, math.min(1, bar)))))
+    s.Solid(r.bar, it.barColor or T.accent, 1)
+  end
   s.SelectRow(r, not it.head and L.sel ~= nil and it.key == L.sel)
 end
 

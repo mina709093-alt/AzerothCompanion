@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.17",
+    "메인 창 목록 줄에 얇은 진행 막대를 그릴 수 있게 했습니다(제작 0.32.0 [추천] 카드의 재료 가진 수 / 필요 수).",
+  },
   { ver = "0.5.16",
     "상황 비서 0.10.1: 숨은 퀘스트의 추천 퀘스트 줄에 추천 등급(최우선·추천 등)이 붙고, 마우스를 올리면 추천 이유가 나옵니다. 누르면 메인 창 모험 > 추천을 엽니다(퀘스트 길잡이 0.93.0).",
   },

@@ -105,14 +105,16 @@ function W.Items(key)
 end
 
 -- 쇼핑 목록 줄: 계획 부족 재료(plan이 있으면) + 구할 것 재료의 부족분
-function W.Shopping(key, plan)
+--   (0.32.0) scope = "step"/"next"/"goal"(없으면 goal): 계획 부족 재료를 그 범위로만 셉니다(Stock.CompareScope)
+function W.Shopping(key, plan, scope)
   local need, order = {}, {}
   local function Put(id, name, n)
     if not id or (n or 0) <= 0 then return end
     if not need[id] then order[#order + 1] = id need[id] = { id = id, name = name, n = 0 } end
     if n > need[id].n then need[id].n = n end
   end
-  local cmp = plan and not plan.done and ns.Stock and ns.Stock.Compare(plan)
+  local St = ns.Stock
+  local cmp = plan and not plan.done and St and (St.CompareScope and St.CompareScope(plan, scope or "goal") or St.Compare(plan))
   for _, r in ipairs(cmp and cmp.rows or {}) do
     if (r.short or 0) > 0 then Put(r.id, r.name, r.short) end
   end

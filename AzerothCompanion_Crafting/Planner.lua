@@ -131,6 +131,14 @@ function PL.Steps(plan)
   return out, bankSeen
 end
 
+-- (0.32.0) 단계 식별값: 레시피 · 끝 숙련도 · 목표 · 방법 (1단계 from은 숙련도가 오를 때마다 바뀌므로 넣지 않음)
+--   [재료] 범위 화면이 단계가 바뀌었는지(이전 단계 줄 선택을 지울지) 판단할 때 씁니다. 저장하지 않습니다.
+function PL.StepId(plan, idx)
+  local st = type(plan) == "table" and plan.steps and plan.steps[idx or 1]
+  if not st then return nil end
+  return table.concat({ tostring(st.id), tostring(st.to), tostring(plan.to), tostring(plan.mode) }, ":")
+end
+
 -- 대체 루트 ---------------------------------------------------------------------------------
 -- 레시피 하나로 구간 [from, to)를 오를 때: 횟수(추정), 실제로 오르는 끝(회색이 되면 멈춤), 재료 합계
 local function Run(c, from, to)

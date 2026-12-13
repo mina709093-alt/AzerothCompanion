@@ -95,6 +95,65 @@ function S.Compare(plan)
   return out
 end
 
+-- (0.32.0) 범위별 비교: scope = "step"(이번 단계) / "next"(다음 단계) / "goal"(목표까지 전체)
+--   step·next는 Planner.Steps(1회 재료 × 남은 권장 횟수, 앞 단계가 쓴 만큼 뺀 가방·은행)를 Compare와 같은 모양으로 바꿉니다.
+--   목표 전체 결과를 잘라 쓰지 않습니다(research/crafting_material_scope/).
+--   next의 bags·bank·have = 이번 단계가 쓰고 남는 수, own = 지금 가진 수 전체.
+--   goal은 Compare 그대로 + 줄마다 byStep = { { i, name, need } }(어느 단계에서 얼마나 쓰는지), 부족 → 먼저 쓰는 단계 순.
+--   → Compare 모양 + { scope, idx, step(계획 단계 표), view(Steps 줄), none(그 단계 없음), ready(모두 있음), bagsReady(가방만으로 됨) }
+S.SCOPES = { "step", "next", "goal" }
+function S.CompareScope(plan, scope, views)
+  if scope ~= "step" and scope ~= "next" then
+    local out = S.Compare(plan)
+    out.scope = "goal"
+    if type(plan) ~= "table" then return out end
+    local by = {}
+    for i, st in ipairs(plan.steps or {}) do
+      for _, m in ipairs(st.mats or {}) do
+        local n = (Num(m.n) or 0) * (Num(st.crafts) or 0)
+        if n > 0 then
+          by[m.id] = by[m.id] or {}
+          by[m.id][#by[m.id] + 1] = { i = i, name = st.name, need = n }
+        end
+      end
+    end
+    for _, r in ipairs(out.rows) do
+      r.byStep = by[r.id]
+      r.first = by[r.id] and by[r.id][1].i or math.huge
+    end
+    table.sort(out.rows, function(a, b)
+      if (a.short > 0) ~= (b.short > 0) then return a.short > 0 end
+      if a.first ~= b.first then return a.first < b.first end
+      if a.need ~= b.need then return a.need > b.need end
+      return a.id < b.id
+    end)
+    out.ready = out.shortN == 0 and #out.rows > 0
+    return out
+  end
+  local idx = scope == "next" and 2 or 1
+  local out = { rows = {}, unused = {}, shortN = 0, enoughN = 0, bankSeenAt = S.BankSeenAt(), scope = scope, idx = idx }
+  if type(plan) ~= "table" or plan.done then out.none = true return out end
+  if not views then views = ns.Planner and ns.Planner.Steps(plan) or {} end
+  local v = views[idx]
+  if not v then out.none = true return out end
+  out.step, out.view = v.step, v
+  for _, m in ipairs(v.mats or {}) do
+    local c = S.Count(m.id)
+    local row = { id = m.id, name = m.name, per = m.n, need = m.need, bags = m.bags, bank = m.bank, have = m.bags + m.bank,
+      own = c.have, alts = c.alts, short = m.short, status = m.short > 0 and "short" or "enough" }
+    if row.short > 0 then out.shortN = out.shortN + 1 else out.enoughN = out.enoughN + 1 end
+    out.rows[#out.rows + 1] = row
+  end
+  table.sort(out.rows, function(a, b)
+    if (a.short > 0) ~= (b.short > 0) then return a.short > 0 end
+    if a.need ~= b.need then return a.need > b.need end
+    return a.id < b.id
+  end)
+  out.ready = out.shortN == 0 and #out.rows > 0
+  out.bagsReady = out.ready and (v.canBags or 0) >= (v.need or 0)
+  return out
+end
+
 -- 표시 맞추기 ------------------------------------------------------------------
 
 local function Tagged()
