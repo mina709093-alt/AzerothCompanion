@@ -239,9 +239,24 @@ function KP.NowCard(key)
     d.kv[#d.kv + 1] = { "다른 방법", table.concat(names, ", ") }
   end
   d.buttons = {}
-  local function Add(label, fn, w)
+  local function Add(label, fn, w, down)
     if #d.buttons >= 3 then return end
-    d.buttons[#d.buttons + 1] = { label, #d.buttons == 0 and "primary" or "secondary", fn, w }
+    d.buttons[#d.buttons + 1] = { label, #d.buttons == 0 and "primary" or "secondary", fn, w, down }
+  end
+  -- (0.33.0) [N회 만들기]: 가방 재료로 1회 이상 될 때(모자라면 되는 만큼). 눌렀을 때만 만듦(Make.lua)
+  local Mk = ns.Make
+  if Mk then
+    local st = Mk.State()
+    local n, why = Mk.Can(s, v)
+    if st and st.opening then Add("전문기술 창 여는 중", nil, 140)
+    elseif st then Add(("만드는 중 %d / %d회"):format(math.min(st.done + 1, st.total), st.total), nil, 140)
+    elseif n then
+      local part = n < (v.need or 0)
+      Add((part and "있는 만큼 %d회 만들기" or "%d회 만들기"):format(n), function() Mk.Press(key, s.id, n) end, part and 150 or 110,
+        function() Mk.Down(key) end)
+    end
+    d.text = Mk.Message(s.id) or why
+    d.work = Mk.Work() -- (0.34.0) 단추 위 '하는 중' 띠(코어 0.5.21)
   end
   if stop then Add("상급자 길 안내", function() Safe("길 안내", ns.Go.To, stop) end, 120) end
   if v and #v.mats > 0 then
@@ -1291,6 +1306,7 @@ if KP.Active() then
   -- 자료가 바뀌면(스캔·체크·계획) 표시만 해 두고 보일 때 다시 그림
   ns.listeners = ns.listeners or {}
   ns.listeners[#ns.listeners + 1] = function() Dirty() end
+  if ns.Make then ns.Make.onChange[#ns.Make.onChange + 1] = function() Dirty("home") end end
   local ev = CreateFrame("Frame")
   for _, e in ipairs({ "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
   ev:SetScript("OnEvent", function() Dirty() end)

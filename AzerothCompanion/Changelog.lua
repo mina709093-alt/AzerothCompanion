@@ -2,6 +2,12 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.21",
+    "상세 카드에 '하는 중' 띠를 넣을 수 있습니다(제작 비서 0.34.0의 제작 중 표시).",
+  },
+  { ver = "0.5.20",
+    "상세 카드 단추를 누르는 동안 화면이 갱신돼도 클릭이 사라지지 않게 했습니다(제작 비서 0.33.2 [만들기] 단추에 필요).",
+  },
   { ver = "0.5.19",
     "전문기술 가방(채광 가방 등)에 든 재료가 소지 0개로 나오던 문제를 고쳤습니다. 이제 가방 수에 들어갑니다. 은행 기록은 캐릭터마다 은행을 한 번 열면 바로잡힙니다.",
   },

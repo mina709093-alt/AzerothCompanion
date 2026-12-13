@@ -453,15 +453,105 @@ function K.Detail(parent)
     D.kv[i] = r
     return r
   end
-  -- d = { title, sub, kv = { { 라벨, 값, 색 }, ... }, text = "설명", buttons = { { 글, kind, fn, 폭 }, ... }, empty = "빈 글",
+  -- d = { title, sub, kv = { { 라벨, 값, 색 }, ... }, text = "설명", buttons = { { 글, kind, fn, 폭, 누를 때 fn(0.5.20) }, ... }, empty = "빈 글",
   --       list = { 목록 줄(Kit.List item), ... }, listTitle = "작은 제목", onPick = function(item) 목록 줄을 눌렀을 때,
 --       onEnter = function(row, item) / onLeave = function(row) 목록 줄 툴팁, listKeepOff = true(다시 그려도 넘긴 자리 유지),
 --       input = { label, text, hint, onCommit = function(글) } (0.5.2 입력칸 한 줄, 설명 글과 목록 사이)
 --       badges = { { 글, 색 }, ... } (0.5.11 제목·부제 아래 알약 줄) }
   --   list가 있으면 설명 글 아래부터 단추 줄 위까지 작은 목록(두 줄 줄)을 그립니다. 넘치면 휠
+  -- (0.5.21) 하는 중 띠: 단추 줄 바로 위. d.work = { text, count = "2 / 4회", icon, total = 0~1(아래 얇은 선),
+  --   frac = function() → 0~1(차오름) 또는 nil(좌우로 움직이는 빛), 남은 초, doneAge = function() → 끝난 뒤 지난 초(있으면 초록으로 반짝이고 흐려짐) }
+  --   띠가 보일 때만 OnUpdate가 돌고, 다시 그려도 값은 함수에서 읽으므로 처음으로 돌아가지 않음
+  local WORK_H, WORK_FADE = 30, 2.5
+  local function WorkTick(w)
+    local d = w.cur
+    if not d then return end
+    local full = math.max(1, (tonumber(w:GetWidth()) or 0) - 2)
+    local age = d.doneAge and d.doneAge()
+    if age then
+      w.spark:Hide()
+      w.right:SetText("")
+      w.fill:SetPoint("TOPLEFT", w, "TOPLEFT", 1, -1)
+      w.fill:SetWidth(full)
+      s.Solid(w.fill, T.success, 0.25 + 0.45 * math.max(0, 1 - age / 0.6)) -- 처음 0.6초 밝게
+      w:SetAlpha(math.max(0, math.min(1, (WORK_FADE - age) / 0.8)))
+      return
+    end
+    local f, left
+    if d.frac then f, left = d.frac() end
+    local now = GetTime()
+    if f then
+      f = math.max(0, math.min(1, f))
+      w.fill:SetPoint("TOPLEFT", w, "TOPLEFT", 1, -1)
+      w.fill:SetWidth(math.max(1, full * f))
+      s.Solid(w.fill, T.accentDeep, 1)
+      w.spark:SetShown(f > 0 and f < 1)
+      w.right:SetText(left and left > 0 and ("%.1f초"):format(left) or "")
+    else
+      local seg = full * 0.3
+      local x = (full - seg) * (0.5 - 0.5 * math.cos(now * 3))
+      w.fill:SetPoint("TOPLEFT", w, "TOPLEFT", 1 + x, -1)
+      w.fill:SetWidth(math.max(1, seg))
+      s.Solid(w.fill, T.accentDeep, 0.8)
+      w.spark:Hide()
+      w.right:SetText("")
+    end
+    w.edge:Color(T.accent, 0.55 + 0.45 * math.sin(now * 5)) -- 테두리 숨쉬기
+  end
+  local function ShowWork(self, d)
+    local w = self.work
+    if not d then
+      if w then w.cur = nil w:Hide() end
+      return
+    end
+    if not w then
+      w = CreateFrame("Frame", nil, self)
+      self.work = w
+      w:SetHeight(WORK_H)
+      w:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 36)
+      w:SetPoint("RIGHT", self, "RIGHT", 0, 0)
+      w.bg = w:CreateTexture(nil, "BACKGROUND")
+      w.bg:SetAllPoints(w)
+      s.Solid(w.bg, T.bg3, 1)
+      w.fill = w:CreateTexture(nil, "BORDER")
+      w.fill:SetHeight(WORK_H - 2)
+      w.spark = w:CreateTexture(nil, "ARTWORK")
+      w.spark:SetSize(2, WORK_H - 2)
+      w.spark:SetPoint("RIGHT", w.fill, "RIGHT", 0, 0)
+      s.Solid(w.spark, T.accentText, 1)
+      w.total = w:CreateTexture(nil, "ARTWORK")
+      w.total:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", 1, 1)
+      w.total:SetHeight(3)
+      s.Solid(w.total, T.accentText, 1)
+      w.edge = s.Edge(w, T.accent, 1)
+      w.icon = w:CreateTexture(nil, "ARTWORK")
+      w.icon:SetSize(20, 20)
+      w.icon:SetPoint("LEFT", w, "LEFT", 6, 1)
+      pcall(w.icon.SetTexCoord, w.icon, 0.07, 0.93, 0.07, 0.93)
+      w.right = s.Text(w, false, s.TYPE.bodyS, T.text)
+      w.right:SetPoint("RIGHT", w, "RIGHT", -8, 1)
+      w.text = NoWrap(s.Text(w, true, s.TYPE.bodyS, T.text))
+      w:SetScript("OnUpdate", function(f) Safe("하는 중 띠", WorkTick, f) end)
+    end
+    w.cur = d
+    w.icon:SetShown(d.icon ~= nil)
+    if d.icon then w.icon:SetTexture(d.icon) end
+    w.text:ClearAllPoints()
+    w.text:SetPoint("LEFT", w, "LEFT", d.icon and 32 or 10, 1)
+    w.text:SetPoint("RIGHT", w, "RIGHT", -56, 1)
+    w.text:SetText((d.text or "") .. (d.count and ("  " .. d.count) or ""))
+    local tot = math.max(0, math.min(1, tonumber(d.total) or 0))
+    w.total:SetShown(tot > 0 and not d.doneAge)
+    w.total:SetWidth(math.max(1, (W(self) - 2) * tot))
+    w:SetAlpha(1)
+    w.edge:Color(d.doneAge and T.success or T.accent, 1)
+    w:Show()
+    WorkTick(w)
+  end
   function D.ShowItem(self, d)
     d = d or {}
     local empty = d.title == nil
+    local work = not empty and d.work or nil
     self.empty:SetShown(empty)
     self.empty:SetText(d.empty or "왼쪽에서 줄을 고르면 여기에 자세한 내용이 나옵니다.")
     self.title:SetShown(not empty)
@@ -555,7 +645,7 @@ function K.Detail(parent)
         self.listCap:SetText(d.listTitle or "")
         self.listHost:ClearAllPoints()
         self.listHost:SetPoint("TOPLEFT", self.listCap, "BOTTOMLEFT", 0, -6)
-        self.listHost:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, (d.buttons and #d.buttons > 0) and 38 or 0)
+        self.listHost:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, (work and (44 + WORK_H)) or (d.buttons and #d.buttons > 0) and 38 or 0)
         self.sub_.sel = d.listSel
         -- 같은 항목을 다시 그릴 때(자료 갱신)는 넘긴 자리를 그대로
         local same = self.cur ~= nil and self.cur.title ~= nil and self.cur.title == d.title
@@ -570,8 +660,9 @@ function K.Detail(parent)
         end
       end
     end
+    ShowWork(self, work)
     -- 단추 줄 (아래 왼쪽부터). 첫 단추만 primary가 되게 페이지에서 정함
-    for _, b in ipairs(self.btns) do b:Hide() end
+    -- (0.5.20) 쓰는 단추는 숨겼다 다시 켜지 않음: 누르고 있는 단추를 숨기면 클릭이 사라짐. 안 쓰는 것만 아래에서 숨김
     local bp
     -- (0.5.15) 단추 폭 합이 카드 폭보다 넓으면 같은 비율로 줄임(오른쪽 단추가 카드 밖으로 잘리던 것)
     local want, nb = 0, 0
@@ -583,17 +674,19 @@ function K.Detail(parent)
       if not b then
         b = s.NewButton(self, "", "secondary", 96, 28)
         b:SetScript("OnClick", function(bb) if bb.fn then Safe("상세 단추", bb.fn, bb) end end)
+        b:SetScript("OnMouseDown", function(bb, btn) if bb.down and btn == "LeftButton" then Safe("상세 단추 누름", bb.down, bb) end end)
         self.btns[i] = b
       end
       b:SetLabel(bd[1])
       b:SetKind(bd[2] or "secondary")
       b:SetWidth(math.floor((bd[4] or 110) * shrink))
-      b.fn = bd[3]
+      b.fn, b.down = bd[3], bd[5]
       b:ClearAllPoints()
       if bp then b:SetPoint("LEFT", bp, "RIGHT", 6, 0) else b:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0) end
       b:Show()
       bp = b
     end
+    for i = nb + 1, #self.btns do self.btns[i]:Hide() end
     self.cur = d
   end
   D:ShowItem(nil)
