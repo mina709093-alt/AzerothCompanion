@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.18",
+    "설정 화면: 줄이 넘칠 때 제목만 따로 남던 문제를 고치고, 아래에 더 있으면 '휠로 더 보기'를 보여 줍니다.",
+  },
   { ver = "0.5.17",
     "메인 창 목록 줄에 얇은 진행 막대를 그릴 수 있게 했습니다(제작 0.32.0 [추천] 카드의 재료 가진 수 / 필요 수).",
   },

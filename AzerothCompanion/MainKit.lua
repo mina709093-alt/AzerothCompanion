@@ -908,15 +908,26 @@ function K.Settings(parent, opts)
     end
   end
   P.items = items
+  -- (0.5.18) 아래에 줄이 더 있다는 안내. 줄 카드가 parent 글을 덮으므로 카드보다 위층 틀에 그림(마우스는 통과)
+  local over = CreateFrame("Frame", nil, parent)
+  over:SetAllPoints(parent)
+  over:SetFrameLevel((parent:GetFrameLevel() or 0) + 20)
+  over:EnableMouse(false)
+  P.hint = NoWrap(s.Text(over, false, s.TYPE.caption, s.T.muted))
+  P.hint:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -4, 2)
+  P.hint:SetJustifyH("RIGHT")
+  P.hint:Hide()
   function P.Layout()
     local h = H(parent)
     local y, skip = 0, P.off
+    local full = false -- 한 줄이라도 안 들어가면 그 뒤는 모두 숨김(뒤의 짧은 제목만 따로 남지 않게)
     for _, it in ipairs(items) do
       local f = it.cap or it.row
       if skip > 0 then
         skip = skip - 1
         f:Hide()
-      elseif -y + it.h > h + 8 then
+      elseif full or -y + it.h > h + 8 then
+        full = true
         f:Hide()
       else
         f:ClearAllPoints()
@@ -926,6 +937,10 @@ function K.Settings(parent, opts)
         y = y - it.h
       end
     end
+    P.full = full
+    -- 글꼴(MaruBuri)에 작은 세모(U+25BE·25B4)가 없어 ▼·▲를 씀
+    P.hint:SetText(full and "휠로 더 보기 ▼" or "▲ 휠로 위로")
+    P.hint:SetShown(full or P.off > 0)
   end
   function P.Refresh()
     for _, r in ipairs(P.rows) do r:Refresh() end
@@ -934,7 +949,11 @@ function K.Settings(parent, opts)
   if parent.EnableMouseWheel then
     parent:EnableMouseWheel(true)
     parent:SetScript("OnMouseWheel", function(_, d)
-      P.off = math.max(0, math.min(#items - 1, P.off - ((tonumber(d) or 0) > 0 and 1 or -1)))
+      if (tonumber(d) or 0) > 0 then
+        P.off = math.max(0, P.off - 1)
+      elseif P.full then -- 아래에 숨은 줄이 있을 때만 더 내림
+        P.off = math.min(#items - 1, P.off + 1)
+      end
       P.Layout()
     end)
   end
