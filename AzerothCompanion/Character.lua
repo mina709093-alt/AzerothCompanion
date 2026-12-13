@@ -160,16 +160,27 @@ end
 local NUM_BAGS = tonumber(rawget(_G, "NUM_BAG_SLOTS")) or 4
 local BANK_MAIN = tonumber(rawget(_G, "BANK_CONTAINER")) or -1
 local NUM_BANK_BAGS = tonumber(rawget(_G, "NUM_BANKBAGSLOTS")) or 7
-C.BAGS, C.BANK = {}, { BANK_MAIN }
+-- 전문기술 가방(Forever: 보통 5번). 예전에는 은행 칸으로 잘못 보고 있었습니다. 이 칸이 없는 클라이언트면 0개.
+local INV = type(rawget(_G, "Constants")) == "table" and Constants.InventoryConstants
+local NUM_PROF = type(INV) == "table" and tonumber(INV.NumReagentBagSlots) or 0
+C.BAGS, C.PROF_BAGS, C.BANK = {}, {}, { BANK_MAIN }
 for b = 0, NUM_BAGS do C.BAGS[#C.BAGS + 1] = b end
-for b = NUM_BAGS + 1, NUM_BAGS + NUM_BANK_BAGS do C.BANK[#C.BANK + 1] = b end
+for b = NUM_BAGS + 1, NUM_BAGS + NUM_PROF do C.PROF_BAGS[#C.PROF_BAGS + 1] = b end
+for b = NUM_BAGS + NUM_PROF + 1, NUM_BAGS + NUM_BANK_BAGS do C.BANK[#C.BANK + 1] = b end
 
 local bankOpen = false
 
 local function ScanBags()
   local rec = Record()
   if not rec then return end
-  rec.bags = ScanContainers(C.BAGS)
+  local bags = ScanContainers(C.BAGS)
+  -- 전문기술 가방은 개수만 더합니다(칸 수·빈칸은 아무 아이템이나 넣는 일반 가방만)
+  local prof = ScanContainers(C.PROF_BAGS)
+  for id, n in pairs(prof.counts) do
+    bags.counts[id] = (bags.counts[id] or 0) + n
+    bags.links[id] = bags.links[id] or prof.links[id]
+  end
+  rec.bags = bags
   Changed("bags")
 end
 
@@ -342,7 +353,7 @@ f:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 local function IsBankBag(bag)
-  return bag == BANK_MAIN or (type(bag) == "number" and bag > NUM_BAGS and bag <= NUM_BAGS + NUM_BANK_BAGS)
+  return bag == BANK_MAIN or (type(bag) == "number" and bag > NUM_BAGS + NUM_PROF and bag <= NUM_BAGS + NUM_BANK_BAGS)
 end
 
 local function OnEvent(event, arg1)

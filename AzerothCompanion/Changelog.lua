@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.19",
+    "전문기술 가방(채광 가방 등)에 든 재료가 소지 0개로 나오던 문제를 고쳤습니다. 이제 가방 수에 들어갑니다. 은행 기록은 캐릭터마다 은행을 한 번 열면 바로잡힙니다.",
+  },
   { ver = "0.5.18",
     "설정 화면: 줄이 넘칠 때 제목만 따로 남던 문제를 고치고, 아래에 더 있으면 '휠로 더 보기'를 보여 줍니다.",
   },
