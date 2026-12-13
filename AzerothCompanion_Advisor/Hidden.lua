@@ -13,7 +13,7 @@ H.MAX = 4
 -- 줄을 누르면 열 곳 (UI.Go, Now.lua N.CLICK과 같은 모양)
 H.CLICK = {
   class = { kqg = "직업", label = "채팅에 직업 퀘스트 목록(길 안내: /kqg 직업 번호)" },
-  rec = { kqg = "추천", frame = "KQGRecommendFrame", label = "추천 퀘스트 창" },
+  rec = { kqg = "추천", label = "모험 › 추천 화면" }, -- (KQG 0.93.0) 예전 추천 창은 없어지고 메인 창 페이지만 있음
   dungeon = { kqg = "던전", frame = "KQGDungeonFrame", label = "던전 퀘스트 창" },
 }
 
@@ -96,6 +96,8 @@ function H.Recommended(max)
     local cat = ns.Str(e.catName)
     local text = cat and ("[%s] %s"):format(cat, title) or title
     local minL = int(e.minL)
+    local gname = ns.Str(e.gradeName) -- (KQG 0.93.0) 추천 등급
+    if gname then parts[#parts + 1] = gname end
     if lv and minL and minL > lv then
       parts[#parts + 1] = minL .. "레벨부터"
     elseif int(e.total) and int(e.total) > 1 then
@@ -109,9 +111,10 @@ function H.Recommended(max)
     for _, g in ipairs(type(e.tags) == "table" and e.tags or {}) do
       if ns.Str(g) then tags[#tags + 1] = "[" .. g .. "]" end
     end
-    out.lines[#out.lines + 1] = { text = text, tip = { title, ns.Str(e.why), #tags > 0 and table.concat(tags, " ") or nil,
+    out.lines[#out.lines + 1] = { text = text, tip = { title, ns.Str(e.reason) or ns.Str(e.why), #tags > 0 and table.concat(tags, " ") or nil,
       H.REC_STATE[e.state] }, name = title, tag = cat, state = e.state, key = ns.Str(e.key), info = parts, why = ns.Str(e.why),
-      tags = #tags > 0 and table.concat(tags, " ") or nil, reward = reward }
+      tags = #tags > 0 and table.concat(tags, " ") or nil, reward = reward,
+      grade = ns.Str(e.grade), reason = ns.Str(e.reason) }
   end
   if #out.lines == 0 then out.empty = "남은 추천 퀘스트가 없습니다." end
   return finish(out, list, total)

@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.16",
+    "상황 비서 0.10.1: 숨은 퀘스트의 추천 퀘스트 줄에 추천 등급(최우선·추천 등)이 붙고, 마우스를 올리면 추천 이유가 나옵니다. 누르면 메인 창 모험 > 추천을 엽니다(퀘스트 길잡이 0.93.0).",
+  },
   { ver = "0.5.15",
     "메인 창 자세히 카드 아래 작은 목록이 자리가 없을 때 아래 단추를 덮던 문제를 고쳤습니다. 자리가 없으면 줄 대신 개수만 보여 줍니다.",
     "자세히 카드 단추가 카드보다 넓으면 폭을 줄여 카드 안에 다 보이게 했습니다.",
