@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: 아제로스 비서 |cff3fa58e숲 시야|r
+## Title-koKR: 아제로스 비서 |cff3fa58e숲 시야|r
+## Notes: AZEROTH AI COMPANION forest sight: in forest zones lowers grass, keeps the camera from being pulled in by trees, highlights your character and zooms in once. Restores everything on leave. /fst
+## Notes-koKR: 숲 지역에 들어가면 풀을 줄이고, 카메라가 나무에 당겨지지 않게 하고, 캐릭터를 강조하고, 카메라를 한 번 가까이 당깁니다. 숲을 나가면 원래 값으로 되돌립니다. /fst
+## Author: 상수
+## Version: 1.0.0
+## Category: 상수팩
+## OptionalDeps: AzerothCompanion
+## SavedVariables: AzerothCompanionForestDB
+
+ForestSight.lua
+Changelog.lua
