@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.23",
+    "제작 비서 0.34.1(12월 19일 취합 자료: 레시피 176→378개, 상급자 466건, 판매처 83건)을 함께 배포합니다. 코어는 바뀐 것이 없습니다.",
+  },
   { ver = "0.5.22",
     "새 모듈 숲 시야(AzerothCompanion_ForestSight 1.0.0)가 함께 설치됩니다. 숲 지역에 들어가면 풀을 줄이고 캐릭터를 강조하고 카메라를 가까이 당기며, 나가면 원래대로 되돌립니다. 설정 › 모듈의 '숲 시야' 카드에서 켜고 끕니다.",
     "새 폴더가 생겼으니 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",

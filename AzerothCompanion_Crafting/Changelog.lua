@@ -6,6 +6,9 @@ if type(SP) ~= "table" or type(SP.RegisterChangelog) ~= "function" then return e
 if type(SP.Register) == "function" then SP:Register(ADDON) end
 
 SP:RegisterChangelog(ADDON, {
+  { ver = "0.34.1",
+    "12월 19일 취합 데이터 반영: 레시피 176→378개, 상급자 0→466건, 판매처 0→83건, 레시피 드랍 11→16건, 위치 아는 NPC 1→7명",
+  },
   { ver = "0.34.0",
     "[만들기]를 누르면 단추 위에 제작 중 띠가 나옵니다. 한 개를 만드는 동안 막대가 차오르고 남은 시간과 횟수를 보여 주며, 다 만들면 초록색으로 반짝입니다.",
   },
