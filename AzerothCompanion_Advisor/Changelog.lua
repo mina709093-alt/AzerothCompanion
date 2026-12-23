@@ -6,6 +6,9 @@ if type(SP) ~= "table" or type(SP.RegisterChangelog) ~= "function" then return e
 if type(SP.Register) == "function" then SP:Register(ADDON) end
 
 SP:RegisterChangelog(ADDON, {
+  { ver = "0.10.2",
+    "칸별 목표의 [제작에서 보기] 단추와 안내 글을 새 메뉴 이름에 맞춰 [전문기술에서 보기]로 바꿨습니다.",
+  },
   { ver = "0.10.1",
     "숨은 퀘스트의 추천 퀘스트 줄에 추천 등급(최우선·추천 등)이 붙고, 마우스를 올리면 추천 이유가 나옵니다. 누르면 메인 창 모험 › 추천을 엽니다(퀘스트 길잡이 0.93.0).",
   },

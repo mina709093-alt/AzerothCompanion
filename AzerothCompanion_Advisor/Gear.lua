@@ -195,12 +195,12 @@ function G.CraftWant(itemID)
   local ok, a, b = pcall(CR.WantItem, itemID)
   if not ok then return "구할 것에 넣지 못했습니다." end
   if a == true then
-    return ("제작 › 재료 › 구할 것에 %d개를 넣었습니다(안 배운 레시피와 한 번 만들 재료)."):format(ns.Num(b) or 0)
+    return ("전문기술 › 재료 › 구할 것에 %d개를 넣었습니다(안 배운 레시피와 한 번 만들 재료)."):format(ns.Num(b) or 0)
   end
   return ns.Str(b) or "구할 것에 넣지 못했습니다."
 end
 
--- [제작에서 보기]
+-- [전문기술에서 보기]
 function G.CraftOpen(itemID)
   local CR = G.CraftService()
   if not CR then return false end

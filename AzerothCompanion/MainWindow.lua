@@ -1,4 +1,4 @@
--- (0.4.0) 통합 메인 창: 창 하나 안에서 6개 메뉴(홈·모험·아이템·제작·성장·설정)와 위쪽 탭으로 화면을 바꿉니다.
+-- (0.4.0) 통합 메인 창: 창 하나 안에서 6개 메뉴(홈·모험·아이템·전문기술·성장·설정)와 위쪽 탭으로 화면을 바꿉니다.
 --   디자인: B안(모던 대시보드, 2026-12-11 사용자 확정). 색·크기는 Skin.lua의 S.T·S.SIZE만 씁니다.
 --   설계: research/main_ui/03_MAIN_WINDOW_ARCHITECTURE.md (방식 3: 공통 틀 + 페이지 등록)
 --   · 창은 처음 열 때 한 번만 만듭니다. 페이지는 처음 보일 때 한 번만 build하고, 그다음은 보이기·숨기기만 합니다.
@@ -46,7 +46,7 @@ local CATS = {
   { id = "home", title = "홈", icon = "Interface\\Icons\\INV_Misc_Book_09" },
   { id = "adventure", title = "모험", icon = "Interface\\Icons\\INV_Misc_Map_01" },
   { id = "item", title = "아이템", icon = "Interface\\Icons\\INV_Chest_Plate06" },
-  { id = "craft", title = "제작", icon = "Interface\\Icons\\Trade_BlackSmithing" },
+  { id = "craft", title = "전문기술", icon = "Interface\\Icons\\Trade_BlackSmithing" },
   { id = "growth", title = "성장", icon = "Interface\\Icons\\Spell_Holy_SurgeOfLight" },
   { id = "settings", title = "설정", icon = "Interface\\Icons\\Trade_Engineering", gap = true },
 }

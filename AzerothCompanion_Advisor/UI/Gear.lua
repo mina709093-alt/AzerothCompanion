@@ -288,7 +288,7 @@ end
 -- (0.9.0) 통합 메인 창 아이템 › 업그레이드 [칸별 목표] = 코어 공통 틀 목록+상세 카드 (AGENTS.md 0-0절, 14_PAGE_KIT.md)
 --   도구줄: 갈래 알약 [공격대 전][공격대][지금 구간] + 오른쪽 [계산] / 숫자 칸: BiS 확보 · 착용 · 남은 칸
 --   목록: 칸 · 목표(색 이름) / 지금 낀 것 · 순위 · 상태 알약 · 상세: 그 칸 1~3위(점수·상태·얻는 곳) + 목표의 얻는 곳 글
---   (0.10.0) 1~3위를 누르면 그 후보 기준. 제작품이면 내 숙련·배우는 곳·재료·비용 줄과 [제작에서 보기]·[구할 것에 넣기]
+--   (0.10.0) 1~3위를 누르면 그 후보 기준. 제작품이면 내 숙련·배우는 곳·재료·비용 줄과 [전문기술에서 보기]·[구할 것에 넣기]
 --   계산은 [계산]을 누를 때만(전리품 도우미 BiSStart), 갈래는 db.ui.tier (예전 화면과 같음)
 local KV = {}
 V.Kit = KV
@@ -384,7 +384,7 @@ function KV.Draw(pg, keepOff)
   local btns
   if cp and G.CraftService() and pick then
     local id = pick.id
-    btns = { { "제작에서 보기", "primary", function() G.CraftOpen(id) end, 110 } }
+    btns = { { "전문기술에서 보기", "primary", function() G.CraftOpen(id) end, 128 } }
     if cp.hasProf ~= false and not (cp.learned and (type(cp.reagents) ~= "table" or cp.makeable)) then
       btns[#btns + 1] = { "구할 것에 넣기", "secondary", function()
         ns.Print(G.CraftWant(id))
