@@ -4,7 +4,7 @@
 local _, ns = ...
 local F = {}
 ns.CraftFound = F
-F.meta = { date = "2026-12-19", files = 3 }
+F.meta = { date = "2026-12-26", files = 4 }
 -- recipes[레시피] = { prof, name, out, qmin, qmax, gray, reagents = { {아이템, 개수} }, n }
 F.recipes = {
   [10550] = { prof = 165, name = "밤하늘 망토", out = 8195, qmin = 1, qmax = 1, gray = 245, reagents = { {4304,12},{4291,4} }, n = 1 },
@@ -389,12 +389,16 @@ F.recipes = {
 -- trainers[NPC][레시피] = { skill(배우는 숙련), level, cost(본 사람의 평판 할인 반영), n }
 F.trainers = {
   [10276] = { [1230171] = { skill = 20, level = 0, cost = 90, n = 1 }, [1252229] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252230] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252231] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252305] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252306] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252307] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252308] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252309] = { skill = 150, level = 0, cost = 3825, n = 1 }, [14379] = { skill = 125, level = 0, cost = 225, n = 1 }, [19666] = { skill = 75, level = 0, cost = 90, n = 1 }, [19667] = { skill = 125, level = 0, cost = 225, n = 1 }, [2661] = { skill = 30, level = 0, cost = 90, n = 1 }, [2662] = { skill = 15, level = 0, cost = 45, n = 1 }, [2664] = { skill = 65, level = 0, cost = 450, n = 1 }, [2665] = { skill = 40, level = 0, cost = 90, n = 1 }, [2666] = { skill = 45, level = 0, cost = 180, n = 1 }, [2668] = { skill = 80, level = 0, cost = 270, n = 1 }, [2670] = { skill = 80, level = 0, cost = 450, n = 1 }, [2672] = { skill = 95, level = 0, cost = 450, n = 1 }, [2674] = { skill = 100, level = 0, cost = 900, n = 1 }, [2675] = { skill = 120, level = 0, cost = 900, n = 1 }, [2737] = { skill = 15, level = 0, cost = 45, n = 1 }, [2738] = { skill = 20, level = 0, cost = 45, n = 1 }, [2739] = { skill = 25, level = 0, cost = 45, n = 1 }, [2740] = { skill = 85, level = 0, cost = 180, n = 1 }, [2741] = { skill = 90, level = 0, cost = 180, n = 1 }, [2742] = { skill = 95, level = 0, cost = 180, n = 1 }, [3116] = { skill = 40, level = 0, cost = 90, n = 1 }, [3117] = { skill = 100, level = 0, cost = 900, n = 1 }, [3292] = { skill = 70, level = 0, cost = 450, n = 1 }, [3293] = { skill = 30, level = 0, cost = 225, n = 1 }, [3294] = { skill = 45, level = 0, cost = 450, n = 1 }, [3296] = { skill = 105, level = 0, cost = 900, n = 1 }, [3319] = { skill = 20, level = 0, cost = 45, n = 1 }, [3320] = { skill = 25, level = 0, cost = 90, n = 1 }, [3323] = { skill = 35, level = 0, cost = 90, n = 1 }, [3324] = { skill = 35, level = 0, cost = 180, n = 1 }, [3326] = { skill = 50, level = 0, cost = 225, n = 1 }, [3328] = { skill = 85, level = 0, cost = 450, n = 1 }, [3331] = { skill = 105, level = 0, cost = 450, n = 1 }, [3333] = { skill = 110, level = 0, cost = 900, n = 1 }, [3337] = { skill = 100, level = 0, cost = 900, n = 1 }, [3491] = { skill = 80, level = 0, cost = 540, n = 1 }, [6517] = { skill = 85, level = 0, cost = 720, n = 1 }, [7408] = { skill = 40, level = 0, cost = 270, n = 1 }, [7817] = { skill = 70, level = 0, cost = 180, n = 1 }, [7818] = { skill = 75, level = 0, cost = 90, n = 1 }, [8768] = { skill = 125, level = 0, cost = 225, n = 1 }, [8880] = { skill = 25, level = 0, cost = 90, n = 1 }, [9983] = { skill = 25, level = 0, cost = 90, n = 1 }, [9985] = { skill = 100, level = 0, cost = 225, n = 1 }, [9986] = { skill = 105, level = 0, cost = 450, n = 1 }, [9987] = { skill = 110, level = 0, cost = 450, n = 1 } },
+  [10277] = { [1252229] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252230] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252231] = { skill = 35, level = 0, cost = 90, n = 1 }, [2662] = { skill = 15, level = 0, cost = 45, n = 1 }, [2737] = { skill = 15, level = 0, cost = 45, n = 1 }, [2739] = { skill = 25, level = 0, cost = 45, n = 1 }, [3293] = { skill = 30, level = 0, cost = 225, n = 1 }, [3294] = { skill = 45, level = 0, cost = 450, n = 1 }, [3319] = { skill = 20, level = 0, cost = 45, n = 1 }, [3323] = { skill = 35, level = 0, cost = 90, n = 1 }, [3324] = { skill = 35, level = 0, cost = 180, n = 1 }, [8880] = { skill = 25, level = 0, cost = 90, n = 1 }, [9983] = { skill = 25, level = 0, cost = 90, n = 1 } },
+  [11068] = { [1230643] = { skill = 20, level = 0, cost = 90, n = 1 }, [14293] = { skill = 10, level = 0, cost = 45, n = 1 }, [14807] = { skill = 70, level = 0, cost = 180, n = 1 }, [7420] = { skill = 15, level = 0, cost = 45, n = 1 }, [7426] = { skill = 40, level = 0, cost = 90, n = 1 }, [7454] = { skill = 45, level = 0, cost = 90, n = 1 }, [7457] = { skill = 50, level = 0, cost = 225, n = 1 }, [7748] = { skill = 60, level = 0, cost = 225, n = 1 }, [7771] = { skill = 70, level = 0, cost = 180, n = 1 } },
   [11081] = { [1229432] = { skill = 20, level = 0, cost = 90, n = 1 }, [1255075] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255076] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255077] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255078] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255079] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255080] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255081] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255143] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255144] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255145] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255146] = { skill = 35, level = 0, cost = 450, n = 1 }, [20648] = { skill = 75, level = 0, cost = 450, n = 1 }, [20649] = { skill = 125, level = 0, cost = 900, n = 1 }, [2153] = { skill = 15, level = 0, cost = 45, n = 1 }, [2159] = { skill = 50, level = 0, cost = 225, n = 1 }, [2160] = { skill = 35, level = 0, cost = 90, n = 1 }, [2161] = { skill = 50, level = 0, cost = 90, n = 1 }, [2162] = { skill = 40, level = 0, cost = 90, n = 1 }, [2165] = { skill = 75, level = 0, cost = 225, n = 1 }, [2166] = { skill = 95, level = 0, cost = 405, n = 1 }, [2167] = { skill = 75, level = 0, cost = 315, n = 1 }, [2168] = { skill = 85, level = 0, cost = 315, n = 1 }, [3753] = { skill = 25, level = 0, cost = 67, n = 1 }, [3756] = { skill = 40, level = 0, cost = 135, n = 1 }, [3759] = { skill = 50, level = 0, cost = 180, n = 1 }, [3760] = { skill = 125, level = 0, cost = 540, n = 1 }, [3761] = { skill = 60, level = 0, cost = 315, n = 1 }, [3763] = { skill = 55, level = 0, cost = 270, n = 1 }, [3764] = { skill = 120, level = 0, cost = 450, n = 1 }, [3766] = { skill = 100, level = 0, cost = 360, n = 1 }, [3768] = { skill = 105, level = 0, cost = 450, n = 1 }, [3770] = { skill = 110, level = 0, cost = 450, n = 1 }, [3780] = { skill = 125, level = 0, cost = 675, n = 1 }, [3816] = { skill = 30, level = 0, cost = 45, n = 1 }, [3817] = { skill = 75, level = 0, cost = 180, n = 1 }, [3818] = { skill = 125, level = 0, cost = 450, n = 1 }, [7135] = { skill = 90, level = 0, cost = 360, n = 1 }, [9060] = { skill = 25, level = 0, cost = 90, n = 1 }, [9062] = { skill = 25, level = 0, cost = 90, n = 1 }, [9065] = { skill = 45, level = 0, cost = 135, n = 1 }, [9068] = { skill = 70, level = 0, cost = 360, n = 1 }, [9074] = { skill = 95, level = 0, cost = 450, n = 1 }, [9145] = { skill = 100, level = 0, cost = 450, n = 1 }, [9193] = { skill = 125, level = 0, cost = 450, n = 1 }, [9194] = { skill = 125, level = 0, cost = 450, n = 1 } },
   [1300] = { [12045] = { skill = 20, level = 0, cost = 50, n = 1 }, [12046] = { skill = 50, level = 0, cost = 300, n = 1 }, [1257368] = { skill = 35, level = 0, cost = 500, n = 1 }, [1257369] = { skill = 35, level = 0, cost = 500, n = 1 }, [2385] = { skill = 10, level = 0, cost = 50, n = 1 }, [2386] = { skill = 40, level = 0, cost = 200, n = 1 }, [2392] = { skill = 25, level = 0, cost = 50, n = 1 }, [2393] = { skill = 1, level = 0, cost = 25, n = 1 }, [2394] = { skill = 25, level = 0, cost = 50, n = 1 }, [2395] = { skill = 40, level = 0, cost = 300, n = 1 }, [2396] = { skill = 40, level = 0, cost = 200, n = 1 }, [2397] = { skill = 35, level = 0, cost = 200, n = 1 }, [2402] = { skill = 55, level = 0, cost = 250, n = 1 }, [2964] = { skill = 55, level = 0, cost = 100, n = 1 }, [3755] = { skill = 5, level = 0, cost = 100, n = 1 }, [3840] = { skill = 25, level = 0, cost = 100, n = 1 }, [3841] = { skill = 35, level = 0, cost = 200, n = 1 }, [3842] = { skill = 45, level = 0, cost = 300, n = 1 }, [3914] = { skill = 25, level = 0, cost = 50, n = 1 }, [7623] = { skill = 25, level = 0, cost = 50, n = 1 }, [7624] = { skill = 25, level = 0, cost = 50, n = 1 }, [8465] = { skill = 25, level = 0, cost = 50, n = 1 }, [8776] = { skill = 15, level = 0, cost = 50, n = 1 } },
+  [1317] = { [1230643] = { skill = 20, level = 0, cost = 90, n = 1 }, [7771] = { skill = 70, level = 0, cost = 180, n = 1 } },
   [1680] = { [1229745] = { skill = 20, level = 0, cost = 90, n = 1 } },
   [1683] = { [1229745] = { skill = 20, level = 0, cost = 100, n = 1 } },
   [1701] = { [1230161] = { skill = 20, level = 0, cost = 100, n = 1 } },
   [2327] = { [1230117] = { skill = 20, level = 0, cost = 90, n = 1 }, [1244431] = { skill = 1, level = 0, cost = 90, n = 1 }, [1244432] = { skill = 55, level = 0, cost = 135, n = 1 }, [1244433] = { skill = 110, level = 0, cost = 720, n = 1 }, [1259342] = { skill = 90, level = 0, cost = 225, n = 1 }, [1259347] = { skill = 120, level = 0, cost = 1080, n = 1 } },
+  [2329] = { [1230117] = { skill = 20, level = 0, cost = 90, n = 1 }, [1244431] = { skill = 1, level = 0, cost = 90, n = 1 }, [1244432] = { skill = 55, level = 0, cost = 135, n = 1 }, [1244433] = { skill = 110, level = 0, cost = 720, n = 1 }, [1259342] = { skill = 90, level = 0, cost = 225, n = 1 }, [1259347] = { skill = 120, level = 0, cost = 1080, n = 1 } },
   [2367] = { [1229745] = { skill = 20, level = 0, cost = 90, n = 1 } },
   [251905] = { [21175] = { skill = 200, level = 0, cost = 4000, n = 1 }, [2539] = { skill = 10, level = 0, cost = 50, n = 1 }, [2541] = { skill = 50, level = 0, cost = 100, n = 1 }, [2544] = { skill = 75, level = 0, cost = 200, n = 1 }, [2546] = { skill = 80, level = 0, cost = 150, n = 1 }, [6499] = { skill = 50, level = 0, cost = 100, n = 1 }, [6500] = { skill = 125, level = 0, cost = 300, n = 1 } },
   [251913] = { [1230171] = { skill = 20, level = 0, cost = 100, n = 1 }, [1252229] = { skill = 35, level = 0, cost = 100, n = 1 }, [1252230] = { skill = 35, level = 0, cost = 100, n = 1 }, [1252231] = { skill = 35, level = 0, cost = 100, n = 1 }, [2661] = { skill = 30, level = 0, cost = 100, n = 1 }, [2662] = { skill = 15, level = 0, cost = 50, n = 1 }, [2665] = { skill = 40, level = 0, cost = 100, n = 1 }, [2666] = { skill = 45, level = 0, cost = 200, n = 1 }, [2737] = { skill = 15, level = 0, cost = 50, n = 1 }, [2738] = { skill = 20, level = 0, cost = 50, n = 1 }, [2739] = { skill = 25, level = 0, cost = 50, n = 1 }, [3116] = { skill = 40, level = 0, cost = 100, n = 1 }, [3293] = { skill = 30, level = 0, cost = 250, n = 1 }, [3294] = { skill = 45, level = 0, cost = 500, n = 1 }, [3319] = { skill = 20, level = 0, cost = 50, n = 1 }, [3320] = { skill = 25, level = 0, cost = 100, n = 1 }, [3323] = { skill = 35, level = 0, cost = 100, n = 1 }, [3324] = { skill = 35, level = 0, cost = 200, n = 1 }, [3326] = { skill = 50, level = 0, cost = 250, n = 1 }, [7408] = { skill = 40, level = 0, cost = 300, n = 1 }, [8880] = { skill = 25, level = 0, cost = 100, n = 1 }, [9983] = { skill = 25, level = 0, cost = 100, n = 1 } },
@@ -409,6 +413,7 @@ F.trainers = {
   [3179] = { [1229745] = { skill = 20, level = 0, cost = 90, n = 1 } },
   [4156] = { [1229745] = { skill = 20, level = 0, cost = 100, n = 1 } },
   [4212] = { [10482] = { skill = 175, level = 0, cost = 1800, n = 1 }, [10487] = { skill = 175, level = 0, cost = 1800, n = 1 }, [10499] = { skill = 180, level = 0, cost = 2700, n = 1 }, [10507] = { skill = 180, level = 0, cost = 2700, n = 1 }, [10518] = { skill = 185, level = 0, cost = 3150, n = 1 }, [1229432] = { skill = 20, level = 0, cost = 90, n = 1 }, [1255075] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255076] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255077] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255078] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255079] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255080] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255081] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255143] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255144] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255145] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255146] = { skill = 35, level = 0, cost = 450, n = 1 }, [14930] = { skill = 200, level = 0, cost = 3240, n = 1 }, [14932] = { skill = 200, level = 0, cost = 3240, n = 1 }, [20650] = { skill = 175, level = 0, cost = 3600, n = 1 }, [3774] = { skill = 135, level = 0, cost = 900, n = 1 }, [3776] = { skill = 155, level = 0, cost = 1080, n = 1 }, [6661] = { skill = 165, level = 0, cost = 1800, n = 1 }, [7151] = { skill = 150, level = 0, cost = 1080, n = 1 }, [7156] = { skill = 165, level = 0, cost = 2160, n = 1 }, [9196] = { skill = 150, level = 0, cost = 1350, n = 1 }, [9198] = { skill = 155, level = 0, cost = 1800, n = 1 }, [9201] = { skill = 160, level = 0, cost = 1800, n = 1 }, [9206] = { skill = 170, level = 0, cost = 2250, n = 1 } },
+  [4258] = { [1252229] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252230] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252231] = { skill = 35, level = 0, cost = 90, n = 1 }, [1252305] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252306] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252307] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252308] = { skill = 150, level = 0, cost = 3825, n = 1 }, [1252309] = { skill = 150, level = 0, cost = 3825, n = 1 }, [14380] = { skill = 175, level = 0, cost = 2250, n = 1 }, [15972] = { skill = 155, level = 0, cost = 6750, n = 1 }, [19668] = { skill = 175, level = 0, cost = 2250, n = 1 }, [2664] = { skill = 65, level = 0, cost = 450, n = 1 }, [2668] = { skill = 80, level = 0, cost = 270, n = 1 }, [2670] = { skill = 80, level = 0, cost = 450, n = 1 }, [2672] = { skill = 95, level = 0, cost = 450, n = 1 }, [2740] = { skill = 85, level = 0, cost = 180, n = 1 }, [2741] = { skill = 90, level = 0, cost = 180, n = 1 }, [2742] = { skill = 95, level = 0, cost = 180, n = 1 }, [3292] = { skill = 70, level = 0, cost = 450, n = 1 }, [3296] = { skill = 105, level = 0, cost = 900, n = 1 }, [3328] = { skill = 85, level = 0, cost = 450, n = 1 }, [3331] = { skill = 105, level = 0, cost = 450, n = 1 }, [3491] = { skill = 80, level = 0, cost = 540, n = 1 }, [3502] = { skill = 145, level = 0, cost = 1125, n = 1 }, [3508] = { skill = 155, level = 0, cost = 6750, n = 1 }, [6517] = { skill = 85, level = 0, cost = 720, n = 1 }, [7223] = { skill = 160, level = 0, cost = 900, n = 1 }, [9916] = { skill = 175, level = 0, cost = 2250, n = 1 }, [9918] = { skill = 175, level = 0, cost = 2250, n = 1 }, [9920] = { skill = 175, level = 0, cost = 2250, n = 1 }, [9921] = { skill = 175, level = 0, cost = 2250, n = 1 }, [9926] = { skill = 180, level = 0, cost = 4500, n = 1 }, [9928] = { skill = 180, level = 0, cost = 4500, n = 1 }, [9931] = { skill = 185, level = 0, cost = 4500, n = 1 }, [9935] = { skill = 190, level = 0, cost = 4500, n = 1 }, [9985] = { skill = 100, level = 0, cost = 225, n = 1 }, [9986] = { skill = 105, level = 0, cost = 450, n = 1 }, [9993] = { skill = 185, level = 0, cost = 9000, n = 1 } },
   [5127] = { [1229432] = { skill = 20, level = 0, cost = 90, n = 1 }, [1255075] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255076] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255077] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255078] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255079] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255080] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255081] = { skill = 150, level = 0, cost = 1800, n = 1 }, [1255143] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255144] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255145] = { skill = 35, level = 0, cost = 450, n = 1 }, [1255146] = { skill = 35, level = 0, cost = 450, n = 1 } },
   [514] = { [1230171] = { skill = 20, level = 0, cost = 100, n = 1 }, [1252229] = { skill = 35, level = 0, cost = 100, n = 1 }, [1252230] = { skill = 35, level = 0, cost = 100, n = 1 }, [1252231] = { skill = 35, level = 0, cost = 100, n = 1 } },
   [5150] = { [1230117] = { skill = 20, level = 0, cost = 100, n = 1 }, [1244431] = { skill = 1, level = 0, cost = 100, n = 1 }, [1244432] = { skill = 55, level = 0, cost = 150, n = 1 }, [1244433] = { skill = 110, level = 0, cost = 800, n = 1 }, [1259342] = { skill = 90, level = 0, cost = 250, n = 1 }, [1259347] = { skill = 120, level = 0, cost = 1200, n = 1 } },
@@ -429,6 +434,7 @@ F.vendors = {
   [13435] = { [34262] = { cost = 5000, recipe = "겨울 장화", n = 1 }, [34319] = { cost = 5000, recipe = "붉은색 겨울 의복", n = 1 } },
   [1347] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [1454] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
+  [1474] = { [253665] = { cost = 135, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 225, recipe = "양모 재료 가방", n = 1 } },
   [1672] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [2381] = { [21099] = { cost = 450, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 4500, recipe = "총명어 별미", n = 1 } },
   [251905] = { [21099] = { cost = 500, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 5000, recipe = "총명어 별미", n = 1 } },
@@ -437,16 +443,24 @@ F.vendors = {
   [257006] = { [21099] = { cost = 500, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 5000, recipe = "총명어 별미", n = 1 } },
   [258568] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [259860] = { [251460] = { cost = 7500, recipe = "미스릴 전쟁망치", n = 1 }, [274977] = { cost = 2000, recipe = "평범한 창백엄니", n = 1 } },
+  [2664] = { [21099] = { cost = 500, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 5000, recipe = "총명어 별미", n = 1 } },
   [2668] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
+  [2672] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [3091] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [3096] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
   [3955] = { [16072] = { cost = 10000, recipe = nil, n = 1 } },
+  [5128] = { [252783] = { cost = 450, recipe = "신비한 일반 방어구 키트", n = 1 }, [252784] = { cost = 450, recipe = "강인한 일반 방어구 키트", n = 1 } },
+  [5154] = { [253665] = { cost = 135, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 225, recipe = "양모 재료 가방", n = 1 } },
   [5160] = { [21099] = { cost = 450, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 4500, recipe = "총명어 별미", n = 1 } },
   [5175] = { [16041] = { cost = 12000, recipe = "토륨 수류탄", n = 1 }, [16042] = { cost = 12000, recipe = "토륨 부품", n = 1 } },
+  [5483] = { [21099] = { cost = 450, recipe = "훈제 총명어", n = 1 }, [21219] = { cost = 4500, recipe = "총명어 별미", n = 1 } },
   [6568] = { [253665] = { cost = 150, recipe = "리넨 재료 가방", n = 1 }, [253668] = { cost = 250, recipe = "양모 재료 가방", n = 1 } },
 }
 -- drops[도안][몬스터] = { name, n }
 F.drops = {
+  [11167] = { [701] = { name = "붉은머리부족 비술사", n = 1 } },
+  [14474] = { [1488] = { name = "잔질 좀비", n = 1 } },
+  [249881] = { [2376] = { name = "너덜지느러미멀록 점쟁이", n = 1 } },
   [250187] = { [1020] = { name = "줄무늬랩터", n = 1 } },
   [251346] = { [4887] = { name = nil, n = 1 } },
   [251349] = { [4831] = { name = nil, n = 1 } },
@@ -454,26 +468,44 @@ F.drops = {
   [251352] = { [1666] = { name = nil, n = 1 } },
   [251353] = { [1716] = { name = nil, n = 1 } },
   [251354] = { [12902] = { name = nil, n = 1 } },
+  [251392] = { [11559] = { name = "추방된 강령술사", n = 1 } },
+  [251395] = { [1907] = { name = "나가 탐험가", n = 1 } },
   [252818] = { [7800] = { name = nil, n = 1 } },
   [252819] = { [1663] = { name = nil, n = 1 } },
+  [252846] = { [4542] = { name = nil, n = 1 } },
+  [252897] = { [3976] = { name = nil, n = 1 } },
   [253908] = { [3669] = { name = nil, n = 1 } },
   [253986] = { [4829] = { name = nil, n = 1 } },
+  [254046] = { [6487] = { name = nil, n = 1 } },
+  [255724] = { [910] = { name = "데피아즈단 마법부여사", n = 1 } },
+  [255727] = { [2243] = { name = "비밀결사대 보초병", n = 2 } },
+  [255728] = { [760] = { name = "드레노어 난민 땅꾼", n = 1 } },
+  [284870] = { [2287] = { name = "산사태일족 전사", n = 1 } },
   [2882] = { [3840] = { name = nil, n = 1 } },
   [3873] = { [6232] = { name = nil, n = 1 } },
   [4346] = { [3840] = { name = nil, n = 1 } },
   [4410] = { [4065] = { name = "검은바위부족 파수병", n = 1 } },
   [6344] = { [3840] = { name = nil, n = 1 } },
+  [6390] = { [430] = { name = "붉은마루일족 비술사", n = 1 } },
 }
 -- quests[도안][퀘스트] = { n }
 F.quests = {
+  [249486] = { [92755] = { n = 1 } },
+  [249489] = { [92755] = { n = 1 } },
+  [252833] = { [92817] = { n = 1 } },
+  [252883] = { [92817] = { n = 1 } },
+  [253974] = { [92814] = { n = 1 } },
+  [254682] = { [92814] = { n = 1 } },
 }
 -- npc[번호] = { name, faction, map, x, y }  (0~100, 직접 본 위치. CraftData·RecipeSources에 없는 NPC만)
 F.npc = {
+  [1488] = { name = "잔질 좀비", faction = nil, map = 1434, x = 34.3, y = 52.1 },
   [252388] = { name = "할라불 크래그윈드", faction = "Alliance", map = 2521, x = 65.4, y = 80.4 },
   [254151] = { name = "베인 문게이즈", faction = "Alliance", map = 2521, x = 63.8, y = 36.0 },
   [257007] = { name = "멜라사 페어멘드", faction = "Alliance", map = 2521, x = 63.1, y = 72.6 },
   [257018] = { name = "날레이아 태터멘드", faction = "Alliance", map = 2521, x = 43.1, y = 46.3 },
   [257022] = { name = "메사나 크레스트윈드", faction = "Alliance", map = 2521, x = 44.8, y = 44.5 },
   [4065] = { name = "검은바위부족 파수병", faction = nil, map = 1433, x = 63.4, y = 56.8 },
+  [430] = { name = "붉은마루일족 비술사", faction = nil, map = 1433, x = 18.4, y = 25.1 },
   [6292] = { name = "엘라드리엘", faction = "Alliance", map = 1457, x = 64.1, y = 21.7 },
 }

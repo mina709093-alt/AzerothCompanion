@@ -2,6 +2,9 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.25",
+    "제작 비서 0.34.2(12월 26일 취합 자료)를 함께 배포합니다. 코어는 바뀐 것이 없습니다.",
+  },
   { ver = "0.5.24",
     "메인 창 왼쪽 메뉴 '제작'의 이름을 '전문기술'로 바꿨습니다. 안의 화면과 기능, /제작 명령은 그대로입니다.",
   },

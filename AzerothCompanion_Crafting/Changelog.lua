@@ -6,6 +6,9 @@ if type(SP) ~= "table" or type(SP.RegisterChangelog) ~= "function" then return e
 if type(SP.Register) == "function" then SP:Register(ADDON) end
 
 SP:RegisterChangelog(ADDON, {
+  { ver = "0.34.2",
+    "12월 26일 취합 데이터 반영: 상급자 466→534건, 판매처 83→95건, 레시피 드랍 16→29건, 레시피 퀘스트 0→6건, 위치 아는 NPC 7→9명",
+  },
   { ver = "0.34.1",
     "12월 19일 취합 데이터 반영: 레시피 176→378개, 상급자 0→466건, 판매처 0→83건, 레시피 드랍 11→16건, 위치 아는 NPC 1→7명",
   },
