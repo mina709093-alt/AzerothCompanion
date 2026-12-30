@@ -2,6 +2,10 @@
 if not SangsuPack or not SangsuPack.RegisterChangelog then return end
 
 SangsuPack:RegisterChangelog("AzerothCompanion", {
+  { ver = "0.5.27",
+    "새 모듈 파티 찾기(AzerothCompanion_PartyFinder 0.3.0)가 함께 설치됩니다. 공개 채팅에서 원하는 던전과 키워드의 모집 글만 모으고, 작은 아이콘으로 줄여도 계속 감시하며 안 읽은 수를 알려 줍니다. 명령은 /파찾입니다.",
+    "새 폴더가 생겼으니 업데이트한 뒤 게임을 완전히 껐다 켜 주세요.",
+  },
   { ver = "0.5.26",
     "제작 비서 0.35.0(재료 상세에서 하위 재료 계산)을 함께 배포합니다. 코어는 바뀐 것이 없습니다.",
   },

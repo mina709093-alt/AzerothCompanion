@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: 아제로스 비서 |cff3fa58e파티 찾기|r
+## Title-koKR: 아제로스 비서 |cff3fa58e파티 찾기|r
+## Notes: AZEROTH AI COMPANION party finder: watches public chat for dungeon group posts, keeps watching while minimized to a small icon with an unread badge. /pf
+## Notes-koKR: 공개 채팅에서 원하는 던전 모집 글만 모아 보여 줍니다. 작은 아이콘으로 줄여 두어도 계속 감시하고 안 읽은 글 수를 알려 줍니다. /파찾
+## Author: 상수
+## Version: 0.3.0
+## Category: 상수팩
+## Dependencies: AzerothCompanion
+## SavedVariables: AzerothCompanionPartyFinderDB
+
+Dict.lua
+Parse.lua
+PartyFinder.lua
+Filter.lua
+Feed.lua
+Presets.lua
+Watch.lua
+Group.lua
+Act.lua
+Icon.lua
+Window.lua
+Settings.lua
+Changelog.lua

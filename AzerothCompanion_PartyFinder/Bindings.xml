@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="ACPARTYFINDER_TOGGLE" header="ACPARTYFINDER">
+		AzerothCompanionPartyFinder_Toggle()
+	</Binding>
+	<Binding name="ACPARTYFINDER_MINIMIZE" header="ACPARTYFINDER">
+		AzerothCompanionPartyFinder_Minimize()
+	</Binding>
+</Bindings>
