@@ -183,6 +183,9 @@ local function OutIndex()
   return idx
 end
 
+-- (0.35.0) 하위 재료 계산(SubMats.lua)용: 결과물 → 레시피 번호 목록
+function ns.OutRecipes(item) return OutIndex()[item] end
+
 local function NpcName(id)
   local R, CD = ns.RecipeSourceData, ns.CraftData
   local t = (R and R.npc and R.npc[id]) or (R and R.trainer and R.trainer[id]) or (CD and CD.npc and CD.npc[id])

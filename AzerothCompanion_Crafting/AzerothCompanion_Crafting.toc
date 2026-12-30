@@ -4,7 +4,7 @@
 ## Notes: AZEROTH AI COMPANION crafting assistant: professions, skill goals, reagent plans. /accraft
 ## Notes-koKR: 아제로스 비서의 제작 비서입니다. 전문기술과 숙련도를 모으고, 목표까지 제작 계획을 세웁니다. /제작
 ## Author: 상수
-## Version: 0.34.2
+## Version: 0.35.0
 ## Category: 상수팩
 ## Dependencies: AzerothCompanion
 ## SavedVariables: AzerothCompanionCraftDB
@@ -34,6 +34,7 @@ Planner.lua
 Make.lua
 Share.lua
 Service.lua
+SubMats.lua
 BiSLink.lua
 Diag.lua
 UI\Main.lua

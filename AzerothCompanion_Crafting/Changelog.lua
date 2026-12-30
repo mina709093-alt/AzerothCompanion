@@ -6,6 +6,9 @@ if type(SP) ~= "table" or type(SP.RegisterChangelog) ~= "function" then return e
 if type(SP.Register) == "function" then SP:Register(ADDON) end
 
 SP:RegisterChangelog(ADDON, {
+  { ver = "0.35.0",
+    "[재료]에서 부족한 재료를 누르면 직접 만들 때 필요한 하위 재료가 나옵니다(예: 청동 주괴 → 구리·주석 주괴 → 광석). 가방·은행에 있는 것은 빼고 셉니다.",
+  },
   { ver = "0.34.2",
     "12월 26일 취합 데이터 반영: 상급자 466→534건, 판매처 83→95건, 레시피 드랍 16→29건, 레시피 퀘스트 0→6건, 위치 아는 NPC 7→9명",
   },

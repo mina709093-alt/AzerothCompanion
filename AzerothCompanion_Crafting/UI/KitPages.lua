@@ -81,6 +81,20 @@ local function SourceItems(list, T)
   end
   return out
 end
+-- (0.35.0) 하위 재료 줄(SubMats.Build) → 상세 카드 목록 줄
+local function SubItems(sm, bankSeen, T)
+  local out = {}
+  -- 계획에 없던 재료라 이름 기록이 없을 수 있음: 게임에 물어보고, 늦게 오면 Recipes가 화면을 다시 그림
+  local function Name(id) return ns.Recipes and ns.Recipes.ItemName(id) or ItemName(id) end
+  for _, r in ipairs(sm and sm.rows or {}) do
+    local sub = ("필요 %d · 가방 %d · 은행 %s"):format(r.need, r.bags, bankSeen and tostring(r.bank) or "?")
+    if r.reserved > 0 then sub = sub .. (" · 따로 쓸 %d개 뺌"):format(r.reserved) end
+    if r.depth > 1 and r.via then sub = Name(r.via) .. "용 · " .. sub end
+    out[#out + 1] = { key = "sm" .. r.id, sm = r, id = r.id, title = Name(r.id), sub = sub,
+      pill = r.short > 0 and { "부족 " .. r.short, T.danger } or { "충분", T.success } }
+  end
+  return out
+end
 local function GoStop(it) if it and it.stop and ns.Go then Safe("길 안내", ns.Go.To, it.stop) end end
 function KP.RSState() return ns.Sources and ns.Sources.RSState and ns.Sources.RSState() or "none" end
 
@@ -1098,6 +1112,17 @@ function KP.SupDraw(pg, keepOff)
     if (c.alts or 0) > 0 then kv[#kv + 1] = { "다른 캐릭터", tostring(c.alts) } end
     local src = ns.Sources and ns.Sources.For(id) or {}
     local list = SourceItems(src, T)
+    local listTitle = ("획득처 %d · 좌표 줄을 누르면 길 안내"):format(#list)
+    -- (0.35.0) 부족한 재료를 직접 만들 수 있으면 하위 재료(가진 수 뺌)를 획득처 위에
+    local SM = ns.SubMats
+    local sm = SM and (e.short or 0) > 0 and SM.Build(id, e.short, { reserve = SM.Reserve(plan, scope, cmp) }) or nil
+    local shown = list
+    if sm then
+      shown = SubItems(sm, cmp and cmp.bankSeenAt, T)
+      if #list > 0 then shown[#shown + 1] = { key = "srcHead", head = true, title = listTitle } end
+      for _, it in ipairs(list) do shown[#shown + 1] = it end
+      listTitle = ("직접 만들려면 · %d회 제작 (한 번에 %d개%s)"):format(sm.crafts, sm.q, sm.qKnown and "" or "로 셈")
+    end
     local av = ns.Sources and ns.Sources.Available() or {}
     local from = {}
     if av.rs then from[#from + 1] = "ReagentSource" end
@@ -1135,7 +1160,12 @@ function KP.SupDraw(pg, keepOff)
       text = (#list == 0 and ((ns.Sources and ns.Sources.Best(id) or "획득처 정보가 없습니다.") .. "\n") or "")
         .. (#from > 0 and ("자료: " .. table.concat(from, "·")) or "자료 없음")
         .. (note and ("\n" .. note) or ""),
-      list = #list > 0 and list or nil, listTitle = ("획득처 %d · 좌표 줄을 누르면 길 안내"):format(#list), onPick = GoStop, buttons = btns })
+      list = #shown > 0 and shown or nil, listTitle = listTitle, buttons = btns,
+      onPick = function(it)
+        if it and it.sm then
+          if rsState == "on" then ns.Sources.RSOpen(it.id) end -- 하위 재료 줄 = 그 재료의 획득처 크게 보기
+        else GoStop(it) end
+      end })
   elseif pg.tab == "trip" then
     local e = selIt.e
     local kv = { { "장소", e.place or "-" } }
